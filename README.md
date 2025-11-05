@@ -3,7 +3,9 @@
 Nicole Dai 522011 dainicole <br>
 Ayla Burba 517938 a-burba <br>
 
-Link:
+Link: http://ec2-3-21-169-253.us-east-2.compute.amazonaws.com:3456/
+
+NOTE ABOUT LINK: only go to 3456 in browser, don't try to add /chat-server.js or anything to the end (it won't work)
 
 Creative Portion:
 - chat history?
