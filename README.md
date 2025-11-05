@@ -5,6 +5,15 @@ Ayla Burba 517938 a-burba <br>
 
 Link:
 
+Creative Portion:
+- chat history?
+- mini gamepigeon (tic tac toe, 20 questions)
+- unique username enforcement
+- reactions
+- reply to message?
+- bio (profile)
+- profile pic?
+
 
 
 
