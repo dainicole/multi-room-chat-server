@@ -1,6 +1,11 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
     <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Chatroom</title>
+        <link rel="stylesheet" href="styles.css">
+
         <script src="/socket.io/socket.io.js"></script>
         <script>
 
@@ -17,10 +22,20 @@
         }
 
         </script>
+        <script defer src="chat-client.js"></script>
     </head>
     <body>
-        <input type=text" id="message_input"/>
-        <button onclick="sendMessage()">send</button>
+        <section id="login_section">
+            <h1>Enter Display Name</h1>
+            <input type="text" id="username" placeholder="Username">
+            <button type="button" id="login_btn">Set Name</button>
+        </section>
+        <section id="greet_user_section">
+            <h1 id="greet_user_message">Welcome</h1>
+            <!-- javascript makes this say "Hi, [username]". Replaces the section above -->
+        </section>
+        <input type="text" id="message_input">
+        <button type="button" onclick="sendMessage()">send</button>
         <div id="chatlog"></div>
     </body>
 </html>
