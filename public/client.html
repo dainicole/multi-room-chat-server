@@ -5,37 +5,30 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Chatroom</title>
         <link rel="stylesheet" href="styles.css">
-
         <script src="/socket.io/socket.io.js"></script>
-        <script>
-
-        var socketio = io.connect();
-        socketio.on("message_to_client",function(data) {
-            //Append an HR thematic break and the escaped HTML of the new message
-            document.getElementById("chatlog").appendChild(document.createElement("hr"));
-            document.getElementById("chatlog").appendChild(document.createTextNode(data['message']));
-        });
-
-        function sendMessage(){
-            var msg = document.getElementById("message_input").value;
-            socketio.emit("message_to_server", {message:msg});
-        }
-
-        </script>
         <script defer src="client.js"></script>
     </head>
     <body>
         <section id="login_section">
-            <h1>Enter Display Name</h1>
-            <input type="text" id="username" placeholder="Username">
-            <button type="button" id="login_btn">Set Name</button>
+            <form>
+                <h1>Enter Display Name</h1>
+                <input type="text" id="username" placeholder="Username">
+                <button type="submit" id="login_btn">Set Name</button>
+            </form>
         </section>
         <section id="greet_user_section">
             <h1 id="greet_user_message">Welcome</h1>
             <!-- javascript makes this say "Hi, [username]". Replaces the section above -->
         </section>
-        <input type="text" id="message_input">
-        <button type="button" onclick="sendMessage()">send</button>
-        <div id="chatlog"></div>
+        <section id="send_message_section">
+            <h1>Send a Message</h1>
+            <form>
+                <input type="text" id="message_input" placeholder="Enter a message">
+                <button type="submit" id="send_msg_btn">send</button>
+            </form>
+        </section>
+        <div id="chatlog">
+             <!-- javascript populates this -->
+        </div>
     </body>
 </html>
