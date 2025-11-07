@@ -89,34 +89,25 @@ const io = socketio(server, {
     wsEngine: 'ws'
 });
 
-// Room object (room type, password, creator, users, banned users)
-const rooms = {
-    "Lobby": {
-        isPrivate: false,
-        password: null,
-        creator: "system",
-        users: new Set(),
-        bannedUsers: new Set()
-    }
-};
+// Room object
+const rooms = {};
 
 // Store socket to username mapping
 const socketToUsername = new Map();
 const socketToRoom = new Map();
 
 io.sockets.on("connection", function (socket) {
+    
     // Send initial room list
     sendRoomList();
     
     // Handle username setting
     socket.on("set_username", function(data) {
         socketToUsername.set(socket.id, data.username);
-        console.log(`User ${data.username} connected`);
     });
     
     // Handle create room
     socket.on("create_room", function(data) {
-        console.log("Received create_room request:", data);
         const { roomName, isPrivate, password, creator } = data;
         
         // Validate room name
@@ -145,10 +136,7 @@ io.sockets.on("connection", function (socket) {
             users: new Set(),
             bannedUsers: new Set()
         };
-        
-        console.log(`Room "${roomName}" created by ${creator}`);
-        console.log("All rooms:", Object.keys(rooms));
-        
+                
         // Notify creator
         socket.emit("room_created", {
             success: true,
@@ -159,13 +147,85 @@ io.sockets.on("connection", function (socket) {
         sendRoomList();
     });
     
+    // Handle join room
+    socket.on("join_room", function(data) {
+        const { roomName, password } = data;
+        const username = socketToUsername.get(socket.id);
+
+        // Check if room exists
+        if (!rooms[roomName]) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "Room does not exist"
+            });
+            return;
+        }
+        
+        // Check if user is banned
+        if (rooms[roomName].bannedUsers.has(username)) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "You are banned from this room"
+            });
+            return;
+        }
+        
+        // Check password for private rooms
+        if (rooms[roomName].isPrivate && rooms[roomName].password !== password) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "Incorrect password"
+            });
+            return;
+        }
+        
+        // Leave current room if in one
+        const currentRoom = socketToRoom.get(socket.id);
+        if (currentRoom) {
+            socket.leave(currentRoom);
+            rooms[currentRoom].users.delete(username);
+            io.to(currentRoom).emit("message_to_client", {
+                username: "System",
+                message: `${username} left the room`
+            });
+        }
+        
+        // Join new room
+        socket.join(roomName);
+        socketToRoom.set(socket.id, roomName);
+        rooms[roomName].users.add(username);
+        
+        console.log(`${username} joined ${roomName}`);
+        
+        // Notify user of successful join
+        socket.emit("join_room_response", {
+            success: true,
+            roomName: roomName
+        });
+        
+        // Notify room of new user
+        io.to(roomName).emit("message_to_client", {
+            username: "System",
+            message: `${username} joined the room`
+        });
+        
+        // Send updated room list to all clients
+        sendRoomList();
+    });
+    
     // Handle messages
     socket.on("message_to_server", function (data) {
         const username = socketToUsername.get(socket.id) || "Anonymous";
-        const currentRoom = socketToRoom.get(socket.id) || "Lobby";
+        const currentRoom = socketToRoom.get(socket.id);
+        
+        // User needs to be in room first
+        if (!currentRoom) {
+            socket.emit("error_message", { message: "You must join a room first!" });
+            return;
+        }
         
         console.log(`${username} in ${currentRoom}: ${data.message}`);
-        
+                
         // Broadcast message to everyone in same room
         io.to(currentRoom).emit("message_to_client", {
             username: username,
@@ -200,6 +260,5 @@ function sendRoomList() {
         userCount: rooms[roomName].users.size
     }));
     
-    console.log("Broadcasting room list:", roomList);
     io.sockets.emit("room_list", { rooms: roomList });
 }

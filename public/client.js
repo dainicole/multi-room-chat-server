@@ -26,7 +26,6 @@ socketio.on("message_to_client", function(data) {
 
 // Receive updated room list from server
 socketio.on("room_list", function(data) {
-    console.log("Received room list:", data.rooms);
     const roomsList = document.getElementById("available_rooms_list");
     // Clear existing list
     roomsList.innerHTML = "";
@@ -36,6 +35,12 @@ socketio.on("room_list", function(data) {
         li.textContent = room.name + (room.isPrivate ? " (Private)" : "");
         li.dataset.roomName = room.name;
         li.dataset.isPrivate = room.isPrivate;
+        
+        // Add click event to join room
+        li.addEventListener("click", function() {
+            joinRoom(room.name, room.isPrivate);
+        });
+        
         roomsList.appendChild(li);
     });
 });
@@ -49,9 +54,31 @@ socketio.on("room_created", function(data) {
     }
 });
 
+// Join room response from server
+socketio.on("join_room_response", function(data) {
+    if (data.success) {
+        currentRoom = data.roomName;
+        document.getElementById("current_room_name").textContent = data.roomName;
+        // Clear chat log when switching rooms
+        document.getElementById("chatlog").innerHTML = "";
+    } else {
+        alert(`Error: ${data.message}`);
+    }
+});
+
+// Error messages from server
+socketio.on("error_message", function(data) {
+    alert(data.message);
+});
+
 // Send message function
 function sendMessage(event) {
     event.preventDefault();
+
+    if (!currentRoom) {
+        alert("You must join a room before sending messages!");
+        return;
+    }
 
     const msg = document.getElementById("message_input").value;
     if (msg.trim() !== "") {
@@ -75,6 +102,27 @@ document.getElementById("send_msg_btn").addEventListener("click", sendMessage, f
  *        Room Management Functions    *
  *                                     *
 \* * * * * * * * * * * * * * * * * * * */
+
+// Join room function
+function joinRoom(roomName, isPrivate) {
+    if (!currentUsername) {
+        alert("Please set your username first!");
+        return;
+    }
+    
+    let password = null;
+    if (isPrivate) {
+        password = prompt(`Enter password for room "${roomName}":`);
+        if (password === null) {
+            return;
+        }
+    }
+    
+    socketio.emit("join_room", {
+        roomName: roomName,
+        password: password
+    });
+}
 
 // Create room function
 function createRoom(event) {
