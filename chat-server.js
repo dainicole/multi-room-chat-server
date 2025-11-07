@@ -89,13 +89,117 @@ const io = socketio(server, {
     wsEngine: 'ws'
 });
 
+// Room object (room type, password, creator, users, banned users)
+const rooms = {
+    "Lobby": {
+        isPrivate: false,
+        password: null,
+        creator: "system",
+        users: new Set(),
+        bannedUsers: new Set()
+    }
+};
+
+// Store socket to username mapping
+const socketToUsername = new Map();
+const socketToRoom = new Map();
+
 io.sockets.on("connection", function (socket) {
-    // This callback runs when a new Socket.IO connection is established.
-
-    socket.on('message_to_server', function (data) {
-        // This callback runs when the server receives a new message from the client.
-
-        console.log("message: " + data["message"]); // log it to the Node.JS output
-        io.sockets.emit("message_to_client", { message: data["message"] }) // broadcast the message to other users
+    // Send initial room list
+    sendRoomList();
+    
+    // Handle username setting
+    socket.on("set_username", function(data) {
+        socketToUsername.set(socket.id, data.username);
+        console.log(`User ${data.username} connected`);
+    });
+    
+    // Handle create room
+    socket.on("create_room", function(data) {
+        console.log("Received create_room request:", data);
+        const { roomName, isPrivate, password, creator } = data;
+        
+        // Validate room name
+        if (!roomName || roomName.trim() === "") {
+            socket.emit("room_created", {
+                success: false,
+                message: "Room name cannot be empty"
+            });
+            return;
+        }
+        
+        // Check if room already exists
+        if (rooms[roomName]) {
+            socket.emit("room_created", {
+                success: false,
+                message: "Room already exists"
+            });
+            return;
+        }
+        
+        // Create room
+        rooms[roomName] = {
+            isPrivate: isPrivate,
+            password: password,
+            creator: creator,
+            users: new Set(),
+            bannedUsers: new Set()
+        };
+        
+        console.log(`Room "${roomName}" created by ${creator}`);
+        console.log("All rooms:", Object.keys(rooms));
+        
+        // Notify creator
+        socket.emit("room_created", {
+            success: true,
+            roomName: roomName
+        });
+        
+        // Broadcast updated room list
+        sendRoomList();
+    });
+    
+    // Handle messages
+    socket.on("message_to_server", function (data) {
+        const username = socketToUsername.get(socket.id) || "Anonymous";
+        const currentRoom = socketToRoom.get(socket.id) || "Lobby";
+        
+        console.log(`${username} in ${currentRoom}: ${data.message}`);
+        
+        // Broadcast message to everyone in same room
+        io.to(currentRoom).emit("message_to_client", {
+            username: username,
+            message: data.message
+        });
+    });
+    
+    // Handle disconnect
+    socket.on("disconnect", function() {
+        const username = socketToUsername.get(socket.id);
+        const currentRoom = socketToRoom.get(socket.id);
+        
+        if (username && currentRoom && rooms[currentRoom]) {
+            rooms[currentRoom].users.delete(username);
+            io.to(currentRoom).emit("message_to_client", {
+                username: "System",
+                message: `${username} left the room`
+            });
+        }
+        
+        socketToUsername.delete(socket.id);
+        socketToRoom.delete(socket.id);
+        console.log("User disconnected");
     });
 });
+
+// Helper function: send room list to all clients
+function sendRoomList() {
+    const roomList = Object.keys(rooms).map(roomName => ({
+        name: roomName,
+        isPrivate: rooms[roomName].isPrivate,
+        userCount: rooms[roomName].users.size
+    }));
+    
+    console.log("Broadcasting room list:", roomList);
+    io.sockets.emit("room_list", { rooms: roomList });
+}

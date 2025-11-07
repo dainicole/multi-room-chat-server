@@ -11,21 +11,59 @@
 \* * * * * * * * * * * * * * * * * * * */
 
 const socketio = io.connect();
-socketio.on("message_to_client",function(data) {
+
+// Store current username and room
+let currentUsername = "";
+let currentRoom = null;
+
+// Receive messages from server
+socketio.on("message_to_client", function(data) {
     //Append an HR thematic break and the escaped HTML of the new message
     document.getElementById("chatlog").appendChild(document.createElement("hr"));
-    document.getElementById("chatlog").appendChild(document.createTextNode(data['message']));
+    const messageText = `${data.username}: ${data.message}`;
+    document.getElementById("chatlog").appendChild(document.createTextNode(messageText));
 });
 
-function sendMessage(event){
-    // stop page from refreshing
+// Receive updated room list from server
+socketio.on("room_list", function(data) {
+    console.log("Received room list:", data.rooms);
+    const roomsList = document.getElementById("available_rooms_list");
+    // Clear existing list
+    roomsList.innerHTML = "";
+    
+    data.rooms.forEach(room => {
+        const li = document.createElement("li");
+        li.textContent = room.name + (room.isPrivate ? " (Private)" : "");
+        li.dataset.roomName = room.name;
+        li.dataset.isPrivate = room.isPrivate;
+        roomsList.appendChild(li);
+    });
+});
+
+// Confirmation that room was created
+socketio.on("room_created", function(data) {
+    if (data.success) {
+        alert(`Room "${data.roomName}" created successfully!`);
+    } else {
+        alert(`Error: ${data.message}`);
+    }
+});
+
+// Send message function
+function sendMessage(event) {
     event.preventDefault();
 
     const msg = document.getElementById("message_input").value;
-    socketio.emit("message_to_server", {message:msg});
+    if (msg.trim() !== "") {
+        socketio.emit("message_to_server", {
+            message: msg,
+            username: currentUsername
+        });
+        document.getElementById("message_input").value = ""; // Clear input
+    }
 }
 document.getElementById("send_msg_btn").addEventListener("click", sendMessage, false);
- 
+
 
 
 
@@ -34,8 +72,54 @@ document.getElementById("send_msg_btn").addEventListener("click", sendMessage, f
 
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *
+ *        Room Management Functions    *
  *                                     *
- *                                     *
+\* * * * * * * * * * * * * * * * * * * */
+
+// Create room function
+function createRoom(event) {
+    event.preventDefault();
+    
+    const roomName = document.getElementById("room_name").value.trim();
+    const isPrivate = document.getElementById("private_room_checkbox").checked;
+    const password = document.getElementById("room_password").value;
+    
+    if (roomName === "") {
+        alert("Please enter a room name");
+        return;
+    }
+    
+    if (isPrivate && password === "") {
+        alert("Please enter a password for the private room");
+        return;
+    }
+    
+    // Create room event to server
+    socketio.emit("create_room", {
+        roomName: roomName,
+        isPrivate: isPrivate,
+        password: isPrivate ? password : null,
+        creator: currentUsername
+    });
+    
+    // Clear form
+    document.getElementById("room_name").value = "";
+    document.getElementById("room_password").value = "";
+    document.getElementById("private_room_checkbox").checked = false;
+    document.getElementById("room_password").disabled = true;
+}
+
+document.getElementById("create_room_form").addEventListener("submit", createRoom, false);
+
+// Enable/disable password field based on private checkbox
+document.getElementById("private_room_checkbox").addEventListener("change", function() {
+    document.getElementById("room_password").disabled = !this.checked;
+});
+
+
+
+
+/* * * * * * * * * * * * * * * * * * * *\
  *                                     *
  *           Other Functions           *
  *                                     *
@@ -46,19 +130,31 @@ document.getElementById("send_msg_btn").addEventListener("click", sendMessage, f
 
 // initialization: hide the welcome message until they give a username
 document.getElementById("greet_user_section").style.display = "none";
+document.getElementById("room_section").style.display = "none";
 
 // Changes "enter display name" section into a greeting message
 function setDisplayName(event) {
     // stop page from refreshing
     event.preventDefault();
-
+    
     // set greeting
-    const username = document.getElementById("username").value;
+    const username = document.getElementById("username").value.trim();
+    
+    if (username === "") {
+        alert("Please enter a username");
+        return;
+    }
+    
+    currentUsername = username;
     document.getElementById("greet_user_message").textContent = `Hi, ${username}`;
-
+    
     // hide the "enter a display name" section, show the greeting section instead
     document.getElementById("login_section").style.display = "none";
     document.getElementById("greet_user_section").style.display = "block";
+    document.getElementById("room_section").style.display = "block";
+    
+    // Notify server of username
+    socketio.emit("set_username", { username: username });
 }
+
 document.getElementById("login_btn").addEventListener("click", setDisplayName, false);
- 
