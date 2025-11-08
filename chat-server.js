@@ -93,8 +93,11 @@ const io = socketio(server, {
 const rooms = {};
 
 // Store socket to username mapping
+const usernameToSocket = new Map();
 const socketToUsername = new Map();
 const socketToRoom = new Map();
+
+
 
 io.sockets.on("connection", function (socket) {
     
@@ -104,6 +107,7 @@ io.sockets.on("connection", function (socket) {
     // Handle username setting
     socket.on("set_username", function(data) {
         socketToUsername.set(socket.id, data.username);
+        usernameToSocket.set(data.username, socket.id);
     });
     
     // Handle create room
@@ -216,6 +220,49 @@ io.sockets.on("connection", function (socket) {
         
         // Send updated room list to all clients
         sendRoomList();
+
+        // kick user out
+        socket.on("kick_user", function(data) {
+            const { targetUsername, roomName } = data;
+            const adminUsername = socketToUsername.get(socket.id);
+            
+            // only let room creator kick people out
+            const room = rooms[roomName];
+            if (!room || room.creator !== adminUsername) {
+                socket.emit("error_message", { message: "Permission denied" });
+                return;
+            }
+            
+            // get target's socket so you can make them leave
+            const targetSocketId = usernameToSocket.get(targetUsername);
+            if (!targetSocketId) {
+                socket.emit("error_message", { message: "Target user not found" });
+                return;
+            }
+            const targetSocket = io.sockets.connected[targetSocketId];
+            
+            if (targetSocket) {
+                targetSocket.leave(roomName); 
+
+                room.users.delete(targetUsername);
+                socketToRoom.delete(targetSocketId);
+                
+                // notifications
+                io.to(roomName).emit("message_to_client", {
+                    username: "System",
+                    message: `${targetUsername} was kicked by ${adminUsername}`
+                });
+                targetSocket.emit("join_room_response", {
+                    success: false,
+                    message: `You were kicked from ${roomName}`
+                });
+
+                sendUserList(roomName);
+            }
+        });
+
+        // TODO ban user
+
     });
     
     // Handle messages
@@ -254,6 +301,7 @@ io.sockets.on("connection", function (socket) {
         }
         
         socketToUsername.delete(socket.id);
+        usernameToSocket.delete(username);
         socketToRoom.delete(socket.id);
         console.log("User disconnected");
     });
@@ -278,5 +326,5 @@ function sendUserList(roomName) {
     }
     // need to convert from set because can't send a set directly
     const userArray = Array.from(room.users);
-    io.to(roomName).emit("users_in_room_list", { users: userArray });
+    io.to(roomName).emit("users_in_room_list", { users: userArray, creator: String(room.creator) });
 }

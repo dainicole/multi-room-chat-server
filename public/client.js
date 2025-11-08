@@ -49,14 +49,50 @@ socketio.on("room_list", function(data) {
 // Receive updated user list from server
 socketio.on("users_in_room_list", function(data) {
     const users = (data && Array.isArray(data.users)) ? data.users : [];
+    const roomCreator = data.creator;
     const userList = document.getElementById("current_room_users");
     
-    // Clear existing list
+    // clear existing list
     userList.innerHTML = "";
     
     users.forEach(user => {
         const li = document.createElement("li");
         li.textContent = String(user);
+
+        // let room creator kick/ban users
+        if (currentUsername == roomCreator && currentUsername != user) {
+            // kick button
+            const kickButton = document.createElement("button");
+            kickButton.textContent = "Kick";
+            kickButton.className = "kick-btn";
+            kickButton.dataset.targetUser = user;
+            
+            kickButton.addEventListener("click", () => {
+                socketio.emit("kick_user", { 
+                    targetUsername: user, 
+                    roomName: currentRoom
+                });
+            });
+
+            // ban button
+            const banButton = document.createElement("button");
+            banButton.textContent = "Ban";
+            banButton.className = "ban-btn";
+            banButton.dataset.targetUser = user;
+            
+            banButton.addEventListener("click", () => {
+                socketio.emit("ban_user", { 
+                    targetUsername: user, 
+                    roomName: currentRoom
+                });
+            });
+
+            // append buttons next to username with spaces
+            li.appendChild(document.createTextNode(" "));
+            li.appendChild(kickButton);
+            li.appendChild(document.createTextNode(" "));
+            li.appendChild(banButton);
+        }
         
         userList.appendChild(li);
     });
@@ -80,6 +116,10 @@ socketio.on("join_room_response", function(data) {
         document.getElementById("chatlog").innerHTML = "";
     } else {
         alert(`Error: ${data.message}`);
+        currentRoom = "";
+        document.getElementById("current_room_name").textContent = "Not in a room";
+        document.getElementById("current_room_users").innerHTML = "";
+        document.getElementById("chatlog").innerHTML = "";
     }
 });
 
