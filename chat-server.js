@@ -93,11 +93,6 @@ io.sockets.on("connection", function (socket) {
     
     // Send initial room list
     sendRoomList();
-
-    // Check unique username
-    socket.on("check_username_unique", function(data) {
-        socket.emit("unique_username_response", {usernameTaken : globalUsers.has(data.username)})
-    });
     
     HandleSetUsername(socket);
 
@@ -111,24 +106,28 @@ io.sockets.on("connection", function (socket) {
     HandlePrivateMessage(socket);
 
     HandleShareRoomPermissions(socket);
-    HandleSendInvite(socket);
+    HandleSendRoomInvite(socket);
+    HandleAcceptRoomInvite(socket);
 
     HandleGetAllUsers(socket);
     
-    HandleAcceptRoomInvite(socket);
-
     HandleDisconnect(socket);
 });
 
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *
- *       Dynamic Functionality         *
+ *        Dynamic Functionality        *
+ *            (per socket)             *
  *                                     *
 \* * * * * * * * * * * * * * * * * * * */
 
-
 // Handle username setting
 function HandleSetUsername(socket) {
+    // Check unique username
+    socket.on("check_username_unique", function(data) {
+        socket.emit("unique_username_response", {usernameTaken : globalUsers.has(data.username)})
+    });
+    // set if unique
     socket.on("set_username", function(data) {
         socketToUsername.set(socket.id, data.username);
         usernameToSocket.set(data.username, socket.id);
@@ -138,7 +137,7 @@ function HandleSetUsername(socket) {
     
 function HandleCreateRoom(socket) {
     socket.on("create_room", function(data) {
-        const { roomName, isPrivate, password, creator } = data;
+        const { roomName, isPrivate, password, creator, allowSharing } = data;
         
         // Validate room name
         if (!roomName || roomName.trim() === "") {
@@ -164,7 +163,8 @@ function HandleCreateRoom(socket) {
             password: password,
             creator: creator,
             users: new Set(),
-            bannedUsers: new Set()
+            bannedUsers: new Set(),
+            allowSharing: allowSharing || false
         };
                 
         // Notify creator
@@ -426,7 +426,7 @@ function HandleShareRoomPermissions(socket) {
     });
 }
 
-function HandleSendInvite(socket) {
+function HandleSendRoomInvite(socket) {
     socket.on("send_invite", function(data) {
         const {targetUsername, roomName} = data;
         const senderUsername = socketToUsername.get(socket.id);
@@ -593,5 +593,5 @@ function sendUserList(roomName) {
     }
     // need to convert from set because can't send a set directly
     const userArray = Array.from(room.users);
-    io.to(roomName).emit("users_in_room_list", { users: userArray, creator: String(room.creator) });
+    io.to(roomName).emit("users_in_room_list", { users: userArray, creator: String(room.creator),allowSharing: room.allowSharing || false });
 }

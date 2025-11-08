@@ -97,3 +97,11 @@ button:hover {
     font-style: italic;
     max-width: 90%;
 }
+
+#invite_container {
+    display: none;
+}
+
+.hidden {
+    display: none;
+}

@@ -22,18 +22,21 @@
         </section>
         <section id="room_section">
             <div id="create_room_container">
-                <h2>Create a Room</h2>
-                <form id="create_room_form">
-                    <input type="text" id="room_name" placeholder="Room name" required>
-                    <label>
-                        <input type="checkbox" id="private_room_checkbox">
-                        Private Room
-                    </label>
-                    <input type="password" id="room_password" placeholder="Password (if private)" disabled>
-                    <button type="submit">Create Room</button>
-                </form>
-            </div>
-
+                    <h2>Create a Room</h2>
+                    <form id="create_room_form">
+                        <input type="text" id="room_name" placeholder="Room name" required>
+                        <label>
+                            <input type="checkbox" id="private_room_checkbox">
+                            Private Room
+                        </label>
+                        <input type="password" id="room_password" placeholder="Password (if private)" disabled>
+                        <label>
+                            <input type="checkbox" id="allow_sharing_checkbox">
+                            Allow users to invite others
+                        </label>
+                        <button type="submit">Create Room</button>
+                    </form>
+                </div>
             <div id="available_rooms_container">
                 <h2>Available Rooms</h2>
                 <ul id="available_rooms_list">
@@ -41,15 +44,22 @@
                 </ul>
             </div>
 
-            <div id="current_room_info">
+            <div id="current_room_info_wrapper">
                 <h2>Current Room: <span id="current_room_name">Not in a room</span></h2>
-                <div id="room_controls">
-                    <button type="button" id="toggle_sharing_btn">Toggle Room Sharing</button>
+                <!-- TODO the following div is only shown when inside a room -->
+                <div id="current_room_info">
+                    <div id="room_controls">
+                        <button type="button" id="toggle_sharing_btn">Toggle Room Sharing</button>
+                    </div>
+                    <h3>Current Users:</h3>
+                    <ul id="current_room_users">
+                        <!-- javascript populates all current users -->
+                    </ul>
+                    <h3>Banned Users:</h3>
+                    <ul id="banned_users">
+                        <!-- javascript populates all banned users for current room -->
+                    </ul>
                 </div>
-                <h3>Current Users:</h3>
-                <ul id="current_room_users">
-                    <!-- javascript populates all current users -->
-                </ul>
             </div>
 
             <div id="invite_container">

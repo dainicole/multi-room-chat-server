@@ -3,7 +3,7 @@
  *                                     *
  *                                     *
  *                                     *
- *          Socket Functions           *
+ *       Using Socket Functions        *
  *                                     *
  *                                     *
  *                                     *
@@ -16,27 +16,55 @@ const socketio = io.connect();
 let currentUsername = "";
 let currentRoom = null;
 
-// Receive messages from server
-socketio.on("message_to_client", function(data) {
+// receive information from server
+socketio.on("message_to_client", (data) => receiveMessageFromServer(data));
+socketio.on("private_message_to_client", (data) => receivePrivateMessage(data));
+socketio.on("room_list", (data) => receiveAvailableRoomList(data));
+socketio.on("users_in_room_list", (data) => receiveUsersInRoomList(data))
+socketio.on("receive_invite", (data) => receiveRoomInvite(data));
+
+socketio.on("room_created", (data) => roomCreatedConfirmation(data));
+socketio.on("join_room_response", (data) => joinRoomResponse(data));
+
+// alert messages
+socketio.on("success_message", (data) => {
+    alert(data.message);
+});
+socketio.on("error_message", (data) => {
+    alert(data.message);
+});
+
+/* * * * * * * * * * * * * * * * * * * *\
+ *                                     *
+ *                                     *
+ *                                     *
+ *                                     *
+ *     Socket Function Definitions     *
+ *                                     *
+ *                                     *
+ *                                     *
+ *                                     *
+\* * * * * * * * * * * * * * * * * * * */
+
+
+
+function receiveMessageFromServer(data) {
     //Append an HR thematic break and the escaped HTML of the new message
     document.getElementById("chatlog").appendChild(document.createElement("hr"));
     const messageText = `${data.username}: ${data.message}`;
     document.getElementById("chatlog").appendChild(document.createTextNode(messageText));
-});
+}
 
-// Receive private messages
-socketio.on("private_message_to_client", function(data) {
-
+function receivePrivateMessage(data) {
     const { sender, recipient, message } = data;
 
     //Append an HR thematic break and the escaped HTML of the new message
     document.getElementById("private_chatlog").appendChild(document.createElement("hr"));
     const messageText = `${sender} to ${recipient} (Private): ${message}`;
     document.getElementById("private_chatlog").appendChild(document.createTextNode(messageText));
-});
+}
 
-// Receive updated room list from server
-socketio.on("room_list", function(data) {
+function receiveAvailableRoomList(data) {
     const roomsList = document.getElementById("available_rooms_list");
     // Clear existing list
     roomsList.innerHTML = "";
@@ -54,13 +82,12 @@ socketio.on("room_list", function(data) {
         
         roomsList.appendChild(li);
     });
-});
+}
 
-
-// Receive updated user list from server
-socketio.on("users_in_room_list", function(data) {
+function receiveUsersInRoomList(data) {
     const users = (data && Array.isArray(data.users)) ? data.users : [];
     const roomCreator = data.creator;
+    const allowSharing = data.allowSharing || false;
 
     // list of users in room
     const userList = document.getElementById("current_room_users");
@@ -70,8 +97,18 @@ socketio.on("users_in_room_list", function(data) {
     const dropdown = document.getElementById("pm_user_dropdown");
     dropdown.innerHTML = "";
 
-    // invite dropdown
-    socketio.emit("get_all_users");
+    // Check permissions for inviting
+    const isCreator = currentUsername === roomCreator;
+    const canInvite = isCreator || allowSharing;
+    
+    // Show/hide invite container based on permissions
+    const inviteContainer = document.getElementById("invite_container");
+    if (canInvite && currentRoom) {
+        inviteContainer.style.display = "block";
+        socketio.emit("get_all_users");
+    } else {
+        inviteContainer.style.display = "none";
+    }
     
     users.forEach(user => {
         // populate pm dropdown
@@ -124,47 +161,36 @@ socketio.on("users_in_room_list", function(data) {
         userList.appendChild(li);
     });
     
-    // Toggle sharing button
+    // Toggle sharing button - show for creator only
     const toggleSharingBtn = document.getElementById("toggle_sharing_btn");
-    if (currentUsername === roomCreator) {
-        toggleSharingBtn.classList.remove("hidden");
+    if (isCreator) {
+        toggleSharingBtn.style.display = "inline-block";
+        toggleSharingBtn.textContent = allowSharing ? "Disable Sharing" : "Enable Sharing";
     } else {
-        toggleSharingBtn.classList.add("hidden");
+        toggleSharingBtn.style.display = "none";
     }
-});
+}
 
-// Get all users on the whole site
-socketio.on("all_users_list", function(data) {
-    const allUsers = data.users || [];
-    const inviteDropdown = document.getElementById("invite_user_dropdown");
-    inviteDropdown.innerHTML = "";
+function receiveRoomInvite(data) {
+    const { roomName, inviterUsername, isPrivate } = data;
+    const privateText = isPrivate ? " (Private)" : "";
     
-    allUsers.forEach(user => {
-        if (user != currentUsername) {
-            const option = document.createElement('option');
-            option.value = user;
-            option.textContent = user;
-            inviteDropdown.appendChild(option);
-        }
-    });
+    const accept = confirm(`${inviterUsername} invited you to join room "${roomName}"${privateText}. Accept?`);
+    
+    if (accept) {
+        socketio.emit("accept_invite", { roomName: roomName });
+    }
+}
 
-
-
-
-});
-
-
-// Confirmation that room was created
-socketio.on("room_created", function(data) {
+function roomCreatedConfirmation (data) {
     if (data.success) {
         alert(`Room "${data.roomName}" created successfully!`);
     } else {
         alert(`Error: ${data.message}`);
     }
-});
+}
 
-// Join room response from server
-socketio.on("join_room_response", function(data) {
+function joinRoomResponse (data) {
     if (data.success) {
         currentRoom = data.roomName;
         document.getElementById("current_room_name").textContent = data.roomName;
@@ -177,12 +203,15 @@ socketio.on("join_room_response", function(data) {
         document.getElementById("current_room_users").innerHTML = "";
         document.getElementById("chatlog").innerHTML = "";
     }
-});
+}
 
-// Error messages from server
-socketio.on("error_message", function(data) {
-    alert(data.message);
-});
+
+
+/* * * * * * * * * * * * * * * * * * * *\
+ *                                     *
+ *          Button Functions           *
+ *                                     *
+\* * * * * * * * * * * * * * * * * * * */
 
 // Send message function
 function sendMessage(event) {
@@ -261,6 +290,8 @@ function createRoom(event) {
     const roomName = document.getElementById("room_name").value.trim();
     const isPrivate = document.getElementById("private_room_checkbox").checked;
     const password = document.getElementById("room_password").value;
+    const allowSharing = document.getElementById("allow_sharing_checkbox") ? document.getElementById("allow_sharing_checkbox").checked : false;
+
     
     if (roomName === "") {
         alert("Please enter a room name");
@@ -277,7 +308,8 @@ function createRoom(event) {
         roomName: roomName,
         isPrivate: isPrivate,
         password: isPrivate ? password : null,
-        creator: currentUsername
+        creator: currentUsername,
+        allowSharing: allowSharing
     });
     
     // Clear form
