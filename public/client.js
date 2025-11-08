@@ -12,17 +12,20 @@
 
 const socketio = io.connect();
 
-// Store current username and room
+// global variables
 let currentUsername = "";
 let currentRoom = null;
 let currentRoomUsers = null;
+let allUsers = null;
+
+// change regardless of current room
+socketio.on("room_list", (data) => receiveAvailableRoomList(data));
+socketio.on("all_users_list", (data) => receiveAllUsersList(data));
 
 // receive information from server
 socketio.on("message_to_client", (data) => receiveMessageFromServer(data));
 socketio.on("private_message_to_client", (data) => receivePrivateMessage(data));
-socketio.on("room_list", (data) => receiveAvailableRoomList(data));
-socketio.on("users_in_room_list", (data) => receiveUsersInRoomList(data))
-socketio.on("all_users_list", (data) => receiveAllUsersList(data));
+socketio.on("users_in_room_list", (data) => receiveUsersInRoomList(data));
 socketio.on("receive_invite", (data) => receiveRoomInvite(data));
 
 socketio.on("room_created", (data) => roomCreatedConfirmation(data));
@@ -174,31 +177,31 @@ function receiveUsersInRoomList(data) {
 }
 
 function receiveAllUsersList(data) {
-    const allUsers = data.users || [];
-    setShareRoomHtml(allUsers);
+    allUsers = data.users || [];
+    setShareRoomHtml();
 }
 
-// function receiveRoomInvite(data) {
-//     console.log("Invite received:", data); 
-//     const { roomName, inviterUsername, isPrivate } = data;
-//     const privateText = isPrivate ? " (Private)" : "";
+function receiveRoomInvite(data) {
+    console.log("Invite received:", data); 
+    const { roomName, inviterUsername, isPrivate } = data;
+    const privateText = isPrivate ? " (Private)" : "";
 
-//     const accept = confirm(`${inviterUsername} invited you to join room "${roomName}"${privateText}. Accept?`);
-//     console.log("User response to invite:", accept);
+    const accept = confirm(`${inviterUsername} invited you to join room "${roomName}"${privateText}. Accept?`);
+    console.log("User response to invite:", accept);
 
-//     if (accept) {
-//         console.log("Accepting invite, emitting accept_invite event");
-//         socketio.emit("accept_invite", { roomName: roomName });
-//     }
-// }
+    if (accept) {
+        console.log("Accepting invite, emitting accept_invite event");
+        socketio.emit("accept_invite", { roomName: roomName });
+    }
+}
 
-// function roomCreatedConfirmation (data) {
-//     if (data.success) {
-//         alert(`Room "${data.roomName}" created successfully!`);
-//     } else {
-//         alert(`Error: ${data.message}`);
-//     }
-// }
+function roomCreatedConfirmation (data) {
+    if (data.success) {
+        alert(`Room "${data.roomName}" created successfully!`);
+    } else {
+        alert(`Error: ${data.message}`);
+    }
+}
 
 function joinRoomResponse (data) {
     console.log("Join room response:", data);
@@ -277,12 +280,15 @@ function updateDropdown(dropdownHtmlId, dropdownContents, currentUsername) {
     }
 }
 
-function setShareRoomHtml(allUsers) {
-    // allUsers - currentRoomUsers
-    const usersOutsideRoom = allUsers.filter(user => !currentRoomUsers.includes(user));
-    
-    // Populate dropdown with users NOT in current room
-    updateDropdown("invite_user_dropdown", usersOutsideRoom, currentUsername)
+function setShareRoomHtml() {
+    // only update html if you're inside a room
+    if(currentRoom) {
+        // allUsers - currentRoomUsers
+        const usersOutsideRoom = allUsers.filter(user => !currentRoomUsers.includes(user));
+        
+        // Populate dropdown with users NOT in current room
+        updateDropdown("invite_user_dropdown", usersOutsideRoom, currentUsername)
+    }
 }
 
 /* * * * * * * * * * * * * * * * * * * *\

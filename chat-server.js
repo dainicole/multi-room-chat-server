@@ -91,8 +91,12 @@ const socketToRoom = new Map();
 
 io.sockets.on("connection", function (socket) {
     
-    // Send initial room list
+    // Send initial room list and user list
     sendRoomList();
+    sendGlobalUserList();
+
+    // Give client updated list of global users
+    HandleGetAllUsers(socket);
     
     HandleSetUsername(socket);
 
@@ -108,8 +112,6 @@ io.sockets.on("connection", function (socket) {
     HandleShareRoomPermissions(socket);
     HandleSendRoomInvite(socket);
     HandleAcceptRoomInvite(socket);
-
-    HandleGetAllUsers(socket);
     
     HandleDisconnect(socket);
 });
@@ -132,6 +134,7 @@ function HandleSetUsername(socket) {
         socketToUsername.set(socket.id, data.username);
         usernameToSocket.set(data.username, socket.id);
         globalUsers.add(data.username);
+        sendGlobalUserList()
     });
 }
     
@@ -479,10 +482,10 @@ function HandleSendRoomInvite(socket) {
     });
 }
 
+// TODO get rid of this function
 function HandleGetAllUsers(socket) {
     socket.on("get_all_users", function() {
-        const userArray = Array.from(globalUsers);
-        socket.emit("all_users_list", { users: userArray });
+        sendGlobalUserList();
     });
 }
     
@@ -557,12 +560,12 @@ function HandleDisconnect(socket) {
             // update active users in room
             sendUserList(currentRoom)
         }
-        
         globalUsers.delete(username);
         usernameToSocket.delete(username);
         socketToUsername.delete(socket.id);
         socketToRoom.delete(socket.id);
         console.log("User disconnected");
+        sendGlobalUserList();
     });
 }
 
@@ -582,6 +585,12 @@ function sendRoomList() {
     }));
     
     io.sockets.emit("room_list", { rooms: roomList });
+}
+
+// Helper function: send list of all users to every client
+function sendGlobalUserList() {
+    const userArray = Array.from(globalUsers);
+    io.sockets.emit("all_users_list", { users: userArray });
 }
 
 // Helper function: send user list to people in a given room
