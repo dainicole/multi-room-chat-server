@@ -221,50 +221,95 @@ io.sockets.on("connection", function (socket) {
         // Send updated room list to all clients
         sendRoomList();
 
-        // kick user out
-        socket.on("kick_user", function(data) {
-            const { targetUsername, roomName } = data;
-            const adminUsername = socketToUsername.get(socket.id);
-            
-            // only let room creator kick people out
-            const room = rooms[roomName];
-            if (!room || room.creator !== adminUsername) {
-                socket.emit("error_message", { message: "Permission denied" });
-                return;
-            }
-            
-            // get target's socket so you can make them leave
-            const targetSocketId = usernameToSocket.get(targetUsername);
-            if (!targetSocketId) {
-                socket.emit("error_message", { message: "Target user not found" });
-                return;
-            }
-            const targetSocket = io.sockets.connected[targetSocketId];
-            
-            if (targetSocket) {
-                targetSocket.leave(roomName); 
-
-                room.users.delete(targetUsername);
-                socketToRoom.delete(targetSocketId);
-                
-                // notifications
-                io.to(roomName).emit("message_to_client", {
-                    username: "System",
-                    message: `${targetUsername} was kicked by ${adminUsername}`
-                });
-                targetSocket.emit("join_room_response", {
-                    success: false,
-                    message: `You were kicked from ${roomName}`
-                });
-
-                sendUserList(roomName);
-            }
-        });
-
-        // TODO ban user
-
+        
     });
-    
+
+    // Handle kicking user out of room
+    socket.on("kick_user", function(data) {
+        const { targetUsername, roomName } = data;
+        const adminUsername = socketToUsername.get(socket.id);
+        
+        // only let room creator kick people out
+        const room = rooms[roomName];
+        if (!room || room.creator !== adminUsername) {
+            socket.emit("error_message", { message: "Permission denied" });
+            return;
+        }
+        
+        // get target's socket so you can make them leave
+        const targetSocketId = usernameToSocket.get(targetUsername);
+        if (!targetSocketId) {
+            socket.emit("error_message", { message: "Target user not found" });
+            return;
+        }
+        const targetSocket = io.sockets.connected[targetSocketId];
+        
+        if (targetSocket) {
+            targetSocket.leave(roomName); 
+
+            room.users.delete(targetUsername);
+            socketToRoom.delete(targetSocketId);
+            
+            // notifications
+            io.to(roomName).emit("message_to_client", {
+                username: "System",
+                message: `${targetUsername} was kicked by ${adminUsername}`
+            });
+            targetSocket.emit("join_room_response", {
+                success: false,
+                message: `You were kicked from ${roomName}`
+            });
+
+            sendUserList(roomName);
+        }
+    });
+
+    // Handle banning user
+    socket.on("ban_user", function(data) {
+        const { targetUsername, roomName } = data;
+        const adminUsername = socketToUsername.get(socket.id);
+        
+        // only let room creator ban people
+        const room = rooms[roomName];
+        if (!room || room.creator !== adminUsername) {
+            socket.emit("error_message", { message: "Permission denied" });
+            return;
+        }
+        
+        if (targetUsername === adminUsername) {
+            socket.emit("error_message", { message: "You can't ban yourself" });
+            return;
+        }
+        room.bannedUsers.add(targetUsername);
+
+        // get target's socket so you can make them leave
+        const targetSocketId = usernameToSocket.get(targetUsername);
+        if (!targetSocketId) {
+            socket.emit("error_message", { message: "Target user not found" });
+            return;
+        }
+        const targetSocket = io.sockets.connected[targetSocketId];
+        
+        if (targetSocket) {
+            targetSocket.leave(roomName); 
+
+            room.users.delete(targetUsername);
+            socketToRoom.delete(targetSocketId);
+            
+            // notifications
+            io.to(roomName).emit("message_to_client", {
+                username: "System",
+                message: `${targetUsername} was banned by ${adminUsername}`
+            });
+            targetSocket.emit("join_room_response", {
+                success: false,
+                message: `You were banned from ${roomName}`
+            });
+
+            sendUserList(roomName);
+        }
+    });
+
     // Handle messages
     socket.on("message_to_server", function (data) {
         const username = socketToUsername.get(socket.id) || "Anonymous";
@@ -318,6 +363,7 @@ function sendRoomList() {
     io.sockets.emit("room_list", { rooms: roomList });
 }
 
+// Helper function: send user list to people in a given room
 function sendUserList(roomName) {
     // check exists
     const room = rooms[roomName];
