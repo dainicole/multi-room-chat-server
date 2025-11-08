@@ -59,7 +59,27 @@ socketio.on("users_in_room_list", function(data) {
         const li = document.createElement("li");
         li.textContent = String(user);
 
-        // let room creator kick/ban users
+        // anyone can private message another user in room
+        if (currentUsername != user) {
+            // private message button
+            const pmButton = document.createElement("button");
+            pmButton.textContent = "Private Message";
+            pmButton.className = "pm-btn";
+            pmButton.dataset.targetUser = user;
+            
+            pmButton.addEventListener("click", () => {
+                socketio.emit("private_msg_user", { 
+                    targetUsername: user, 
+                    roomName: currentRoom
+                });
+            });
+
+            // append button next to username with spaces
+            li.appendChild(document.createTextNode(" "));
+            li.appendChild(pmButton);
+        };
+
+        // only let room creator kick/ban users
         if (currentUsername == roomCreator && currentUsername != user) {
             // kick button
             const kickButton = document.createElement("button");
