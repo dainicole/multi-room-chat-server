@@ -69,6 +69,9 @@ socketio.on("users_in_room_list", function(data) {
     // pm dropdown
     const dropdown = document.getElementById("pm_user_dropdown");
     dropdown.innerHTML = "";
+
+    // invite dropdown
+    socketio.emit("get_all_users");
     
     users.forEach(user => {
         // populate pm dropdown
@@ -124,12 +127,31 @@ socketio.on("users_in_room_list", function(data) {
     // Toggle sharing button
     const toggleSharingBtn = document.getElementById("toggle_sharing_btn");
     if (currentUsername === roomCreator) {
-        toggleSharingBtn.style.display = "inline-block";
+        toggleSharingBtn.classList.remove("hidden");
     } else {
-        toggleSharingBtn.style.display = "none";
+        toggleSharingBtn.classList.add("hidden");
     }
 });
 
+// Get all users on the whole site
+socketio.on("all_users_list", function(data) {
+    const allUsers = data.users || [];
+    const inviteDropdown = document.getElementById("invite_user_dropdown");
+    inviteDropdown.innerHTML = "";
+    
+    allUsers.forEach(user => {
+        if (user != currentUsername) {
+            const option = document.createElement('option');
+            option.value = user;
+            option.textContent = user;
+            inviteDropdown.appendChild(option);
+        }
+    });
+
+
+
+
+});
 
 
 // Confirmation that room was created
@@ -205,11 +227,6 @@ function sendPrivateMessage(event) {
 document.getElementById("send_pm_btn").addEventListener("click", sendPrivateMessage, false);
 
 
-
-
-
-
-
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *
  *        Room Management Functions    *
@@ -277,8 +294,40 @@ document.getElementById("private_room_checkbox").addEventListener("change", func
     document.getElementById("room_password").disabled = !this.checked;
 });
 
+// Toggle sharing permissions
+document.getElementById("toggle_sharing_btn").addEventListener("click", function() {
+    if (!currentRoom) {
+        alert("You must be in a room!");
+        return;
+    }
+    
+    socketio.emit("share_room_permissions", {
+        roomName: currentRoom
+    });
+});
 
+// Send invite function
+function sendInvite(event) {
+    event.preventDefault();
+    
+    if (!currentRoom) {
+        alert("You must be in a room to invite users!");
+        return;
+    }
+    
+    const targetUsername = document.getElementById("invite_user_dropdown").value;
+    if (!targetUsername) {
+        alert("Please select a user to invite");
+        return;
+    }
+    
+    socketio.emit("send_invite", {
+        targetUsername: targetUsername,
+        roomName: currentRoom
+    });
+}
 
+document.getElementById("invite_form").addEventListener("submit", sendInvite, false);
 
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *

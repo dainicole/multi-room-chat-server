@@ -99,14 +99,44 @@ io.sockets.on("connection", function (socket) {
         socket.emit("unique_username_response", {usernameTaken : globalUsers.has(data.username)})
     });
     
-    // Handle username setting
+    HandleSetUsername(socket);
+
+    HandleCreateRoom(socket);
+    HandleJoinRoom(socket);
+
+    HandleKickUser(socket);
+    HandleBanUser(socket);
+
+    HandleMessageToRoom(socket);
+    HandlePrivateMessage(socket);
+
+    HandleShareRoomPermissions(socket);
+    HandleSendInvite(socket);
+
+    HandleGetAllUsers(socket);
+    
+    HandleAcceptRoomInvite(socket);
+
+    HandleDisconnect(socket);
+});
+
+/* * * * * * * * * * * * * * * * * * * *\
+ *                                     *
+ *       Dynamic Functionality         *
+ *                                     *
+\* * * * * * * * * * * * * * * * * * * */
+
+
+// Handle username setting
+function HandleSetUsername(socket) {
     socket.on("set_username", function(data) {
         socketToUsername.set(socket.id, data.username);
         usernameToSocket.set(data.username, socket.id);
         globalUsers.add(data.username);
     });
+}
     
-    // Handle create room
+function HandleCreateRoom(socket) {
     socket.on("create_room", function(data) {
         const { roomName, isPrivate, password, creator } = data;
         
@@ -146,8 +176,9 @@ io.sockets.on("connection", function (socket) {
         // Broadcast updated room list
         sendRoomList();
     });
+}
     
-    // Handle join room
+function HandleJoinRoom(socket) {
     socket.on("join_room", function(data) {
         const { roomName, password } = data;
         const username = socketToUsername.get(socket.id);
@@ -219,8 +250,9 @@ io.sockets.on("connection", function (socket) {
 
         
     });
+}
 
-    // Handle kicking user out of room
+function HandleKickUser(socket) {
     socket.on("kick_user", function(data) {
         const { targetUsername, roomName } = data;
         const adminUsername = socketToUsername.get(socket.id);
@@ -259,8 +291,9 @@ io.sockets.on("connection", function (socket) {
             sendUserList(roomName);
         }
     });
+}
 
-    // Handle banning user
+function HandleBanUser(socket) {
     socket.on("ban_user", function(data) {
         const { targetUsername, roomName } = data;
         const adminUsername = socketToUsername.get(socket.id);
@@ -305,8 +338,9 @@ io.sockets.on("connection", function (socket) {
             sendUserList(roomName);
         }
     });
+}
 
-    // Handle messages to room
+function HandleMessageToRoom(socket) {
     socket.on("message_to_server", function (data) {
         const username = socketToUsername.get(socket.id) || "Anonymous";
         const currentRoom = socketToRoom.get(socket.id);
@@ -325,8 +359,9 @@ io.sockets.on("connection", function (socket) {
             message: data.message
         });
     });
+}
 
-    // Handle private messages
+function HandlePrivateMessage(socket) {
     socket.on("send_private_msg", function(data) {
         const senderUsername = socketToUsername.get(socket.id);
         const { recipientUsername, message } = data;
@@ -352,7 +387,9 @@ io.sockets.on("connection", function (socket) {
         // send copy back to sender so they see it in their chatlog
         socket.emit("private_message_to_client", msgInfo); 
     });
+}
 
+function HandleShareRoomPermissions(socket) {
     //Handle sharing room permissions
     socket.on("share_room_permissions", function(data) {
         const {roomName} = data;
@@ -387,8 +424,9 @@ io.sockets.on("connection", function (socket) {
         // Update all users in the room about the new setting
         sendUserList(roomName);
     });
+}
 
-    // Handle send invite
+function HandleSendInvite(socket) {
     socket.on("send_invite", function(data) {
         const {targetUsername, roomName} = data;
         const senderUsername = socketToUsername.get(socket.id);
@@ -439,14 +477,16 @@ io.sockets.on("connection", function (socket) {
         
         socket.emit("success_message", { message: `Invite sent to ${targetUsername}` });
     });
+}
 
-    // Handle getting users list
+function HandleGetAllUsers(socket) {
     socket.on("get_all_users", function() {
         const userArray = Array.from(globalUsers);
-        socket.emit("all_users", { users: userArray });
+        socket.emit("all_users_list", { users: userArray });
     });
+}
     
-    //Handle accepting invites
+function HandleAcceptRoomInvite(socket) {
     socket.on("accept_invite", function(data) {
         const { roomName } = data;
         const username = socketToUsername.get(socket.id);
@@ -501,8 +541,9 @@ io.sockets.on("connection", function (socket) {
         sendUserList(roomName);
         sendRoomList();
     });
+}
 
-    // Handle disconnect
+function HandleDisconnect(socket) {
     socket.on("disconnect", function() {
         const username = socketToUsername.get(socket.id);
         const currentRoom = socketToRoom.get(socket.id);
@@ -523,7 +564,7 @@ io.sockets.on("connection", function (socket) {
         socketToRoom.delete(socket.id);
         console.log("User disconnected");
     });
-});
+}
 
 
 /* * * * * * * * * * * * * * * * * * * *\
