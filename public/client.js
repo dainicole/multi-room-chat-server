@@ -15,16 +15,19 @@ const socketio = io.connect();
 // Store current username and room
 let currentUsername = "";
 let currentRoom = null;
+let currentRoomUsers = null;
 
 // receive information from server
 socketio.on("message_to_client", (data) => receiveMessageFromServer(data));
 socketio.on("private_message_to_client", (data) => receivePrivateMessage(data));
 socketio.on("room_list", (data) => receiveAvailableRoomList(data));
 socketio.on("users_in_room_list", (data) => receiveUsersInRoomList(data))
+socketio.on("all_users_list", (data) => receiveAllUsersList(data));
 socketio.on("receive_invite", (data) => receiveRoomInvite(data));
 
 socketio.on("room_created", (data) => roomCreatedConfirmation(data));
 socketio.on("join_room_response", (data) => joinRoomResponse(data));
+
 
 // alert messages
 socketio.on("success_message", (data) => {
@@ -85,17 +88,23 @@ function receiveAvailableRoomList(data) {
 }
 
 function receiveUsersInRoomList(data) {
+    // TODO rename users to "usersInRoom"
     const users = (data && Array.isArray(data.users)) ? data.users : [];
+    currentRoomUsers = users;
+
+    // TODO split this up into other functions
     const roomCreator = data.creator;
     const allowSharing = data.allowSharing || false;
+
+    // update dropdown for private messaging users in room
+
+    
+    updateDropdown("pm_user_dropdown", users, currentUsername);
+
 
     // list of users in room
     const userList = document.getElementById("current_room_users");
     userList.innerHTML = "";
-
-    // pm dropdown
-    const dropdown = document.getElementById("pm_user_dropdown");
-    dropdown.innerHTML = "";
 
     // Check permissions for inviting
     const isCreator = currentUsername === roomCreator;
@@ -111,13 +120,6 @@ function receiveUsersInRoomList(data) {
     }
     
     users.forEach(user => {
-        // populate pm dropdown
-        if (currentUsername != user) {
-            const option = document.createElement('option');
-            option.value = user;
-            option.textContent = user;
-            dropdown.appendChild(option);
-        };
 
         // to display user list under room name
         const li = document.createElement("li");
@@ -171,26 +173,35 @@ function receiveUsersInRoomList(data) {
     }
 }
 
-function receiveRoomInvite(data) {
-    const { roomName, inviterUsername, isPrivate } = data;
-    const privateText = isPrivate ? " (Private)" : "";
-    
-    const accept = confirm(`${inviterUsername} invited you to join room "${roomName}"${privateText}. Accept?`);
-    
-    if (accept) {
-        socketio.emit("accept_invite", { roomName: roomName });
-    }
+function receiveAllUsersList(data) {
+    const allUsers = data.users || [];
+    setShareRoomHtml(allUsers);
 }
 
-function roomCreatedConfirmation (data) {
-    if (data.success) {
-        alert(`Room "${data.roomName}" created successfully!`);
-    } else {
-        alert(`Error: ${data.message}`);
-    }
-}
+// function receiveRoomInvite(data) {
+//     console.log("Invite received:", data); 
+//     const { roomName, inviterUsername, isPrivate } = data;
+//     const privateText = isPrivate ? " (Private)" : "";
+
+//     const accept = confirm(`${inviterUsername} invited you to join room "${roomName}"${privateText}. Accept?`);
+//     console.log("User response to invite:", accept);
+
+//     if (accept) {
+//         console.log("Accepting invite, emitting accept_invite event");
+//         socketio.emit("accept_invite", { roomName: roomName });
+//     }
+// }
+
+// function roomCreatedConfirmation (data) {
+//     if (data.success) {
+//         alert(`Room "${data.roomName}" created successfully!`);
+//     } else {
+//         alert(`Error: ${data.message}`);
+//     }
+// }
 
 function joinRoomResponse (data) {
+    console.log("Join room response:", data);
     if (data.success) {
         currentRoom = data.roomName;
         document.getElementById("current_room_name").textContent = data.roomName;
@@ -204,12 +215,79 @@ function joinRoomResponse (data) {
         document.getElementById("chatlog").innerHTML = "";
     }
 }
+let pendingInviteRoomName = null;
 
+function receiveRoomInvite(data) {
+    console.log("Invite received:", data);
+    const { roomName, inviterUsername, isPrivate } = data;
+    const privateText = isPrivate ? " (Private)" : "";
+    
+    // Store room name
+    pendingInviteRoomName = roomName;
+    
+    // Show invite notif
+    document.getElementById("invite_message").textContent = 
+        `${inviterUsername} invited you to join room "${roomName}"${privateText}. Accept?`;
+    document.getElementById("invite_notification").classList.remove("hidden");
+}
 
+document.getElementById("accept_invite_btn").addEventListener("click", function() {
+    console.log("Accepting invite");
+    if (pendingInviteRoomName) {
+        socketio.emit("accept_invite", { roomName: pendingInviteRoomName });
+        document.getElementById("invite_notification").classList.add("hidden");
+        pendingInviteRoomName = null;
+    }
+});
+
+document.getElementById("decline_invite_btn").addEventListener("click", function() {
+    console.log("Declining invite");
+    document.getElementById("invite_notification").classList.add("hidden");
+    pendingInviteRoomName = null;
+});
 
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *
- *          Button Functions           *
+ *      Socket Helper Functions        *
+ *                                     *
+\* * * * * * * * * * * * * * * * * * * */
+
+function updateDropdown(dropdownHtmlId, dropdownContents, currentUsername) {
+    // select correct dropdown
+    const dropdown = document.getElementById(dropdownHtmlId);
+    dropdown.innerHTML = "";
+
+    // populate dropdown with given contents
+    dropdownContents.forEach(user => {
+        // don't let people select themselves in dropdown
+        if (user != currentUsername) {
+            const option = document.createElement('option');
+            option.value = user;
+            option.textContent = user;
+            dropdown.appendChild(option);
+        };
+    });
+
+    // If no users in dropdown add a message
+    if (dropdown.options.length === 0) {
+        const option = document.createElement('option');
+        option.textContent = "No available users";
+        option.disabled = true;
+        dropdown.appendChild(option);
+    }
+}
+
+function setShareRoomHtml(allUsers) {
+    // allUsers - currentRoomUsers
+    const usersOutsideRoom = allUsers.filter(user => !currentRoomUsers.includes(user));
+    
+    // Populate dropdown with users NOT in current room
+    updateDropdown("invite_user_dropdown", usersOutsideRoom, currentUsername)
+}
+
+/* * * * * * * * * * * * * * * * * * * *\
+ *                                     *
+ *          Message Functions          *
  *                                     *
 \* * * * * * * * * * * * * * * * * * * */
 
@@ -258,7 +336,7 @@ document.getElementById("send_pm_btn").addEventListener("click", sendPrivateMess
 
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *
- *        Room Management Functions    *
+ *      Room Management Functions      *
  *                                     *
 \* * * * * * * * * * * * * * * * * * * */
 
@@ -318,7 +396,6 @@ function createRoom(event) {
     document.getElementById("private_room_checkbox").checked = false;
     document.getElementById("room_password").disabled = true;
 }
-
 document.getElementById("create_room_form").addEventListener("submit", createRoom, false);
 
 // Enable/disable password field based on private checkbox
@@ -358,7 +435,6 @@ function sendInvite(event) {
         roomName: currentRoom
     });
 }
-
 document.getElementById("invite_form").addEventListener("submit", sendInvite, false);
 
 /* * * * * * * * * * * * * * * * * * * *\

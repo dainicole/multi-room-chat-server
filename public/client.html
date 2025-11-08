@@ -9,6 +9,13 @@
         <script defer src="client.js"></script>
     </head>
     <body>
+        <div id="invite_notification" class="hidden">
+            <div class="invite-popup">
+                <p id="invite_message"></p>
+                <button type="button" id="accept_invite_btn">Accept</button>
+                <button type="button" id="decline_invite_btn">Decline</button>
+            </div>
+        </div>
         <section id="login_section">
             <form>
                 <h1>Enter Display Name</h1>
@@ -30,10 +37,10 @@
                             Private Room
                         </label>
                         <input type="password" id="room_password" placeholder="Password (if private)" disabled>
-                        <label>
+                        <!-- <label>
                             <input type="checkbox" id="allow_sharing_checkbox">
                             Allow users to invite others
-                        </label>
+                        </label> -->
                         <button type="submit">Create Room</button>
                     </form>
                 </div>
@@ -48,9 +55,9 @@
                 <h2>Current Room: <span id="current_room_name">Not in a room</span></h2>
                 <!-- TODO the following div is only shown when inside a room -->
                 <div id="current_room_info">
-                    <div id="room_controls">
+                    <!-- <div id="room_controls">
                         <button type="button" id="toggle_sharing_btn">Toggle Room Sharing</button>
-                    </div>
+                    </div> -->
                     <h3>Current Users:</h3>
                     <ul id="current_room_users">
                         <!-- javascript populates all current users -->
@@ -64,6 +71,7 @@
 
             <div id="invite_container">
                 <h2>Invite User to Room</h2>
+                <button type="button" id="toggle_sharing_btn">Toggle Room Sharing</button>
                 <form id="invite_form">
                     <label for="invite_user_dropdown">Select user to invite:</label>
                     <select id="invite_user_dropdown">
