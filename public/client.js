@@ -45,6 +45,23 @@ socketio.on("room_list", function(data) {
     });
 });
 
+
+// Receive updated user list from server
+socketio.on("users_in_room_list", function(data) {
+    const users = (data && Array.isArray(data.users)) ? data.users : [];
+    const userList = document.getElementById("current_room_users");
+    
+    // Clear existing list
+    userList.innerHTML = "";
+    
+    users.forEach(user => {
+        const li = document.createElement("li");
+        li.textContent = String(user);
+        
+        userList.appendChild(li);
+    });
+});
+
 // Confirmation that room was created
 socketio.on("room_created", function(data) {
     if (data.success) {

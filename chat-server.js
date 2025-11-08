@@ -188,6 +188,8 @@ io.sockets.on("connection", function (socket) {
                 username: "System",
                 message: `${username} left the room`
             });
+            // update active users in room
+            sendUserList(currentRoom)
         }
         
         // Join new room
@@ -208,6 +210,9 @@ io.sockets.on("connection", function (socket) {
             username: "System",
             message: `${username} joined the room`
         });
+
+        // update active users in room
+        sendUserList(roomName)
         
         // Send updated room list to all clients
         sendRoomList();
@@ -244,6 +249,8 @@ io.sockets.on("connection", function (socket) {
                 username: "System",
                 message: `${username} left the room`
             });
+            // update active users in room
+            sendUserList(currentRoom)
         }
         
         socketToUsername.delete(socket.id);
@@ -261,4 +268,15 @@ function sendRoomList() {
     }));
     
     io.sockets.emit("room_list", { rooms: roomList });
+}
+
+function sendUserList(roomName) {
+    // check exists
+    const room = rooms[roomName];
+    if (!room) {
+        return;
+    }
+    // need to convert from set because can't send a set directly
+    const userArray = Array.from(room.users);
+    io.to(roomName).emit("users_in_room_list", { users: userArray });
 }
