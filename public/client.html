@@ -43,10 +43,24 @@
 
             <div id="current_room_info">
                 <h2>Current Room: <span id="current_room_name">Not in a room</span></h2>
+                <div id="room_controls">
+                    <button type="button" id="toggle_sharing_btn">Toggle Room Sharing</button>
+                </div>
                 <h3>Current Users:</h3>
                 <ul id="current_room_users">
                     <!-- javascript populates all current users -->
                 </ul>
+            </div>
+
+            <div id="invite_container">
+                <h2>Invite User to Room</h2>
+                <form id="invite_form">
+                    <label for="invite_user_dropdown">Select user to invite:</label>
+                    <select id="invite_user_dropdown">
+                        <!-- Javascript renders users not in room -->
+                    </select>
+                    <button type="submit">Send Invite</button>
+                </form>
             </div>
         </section>
         <section id="send_message_section">

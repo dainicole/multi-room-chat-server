@@ -8,13 +8,15 @@ Link: http://ec2-3-21-169-253.us-east-2.compute.amazonaws.com:3456/
 NOTE ABOUT LINK: only go to 3456 in browser, don't try to add /chat-server.js or anything to the end (it won't work)
 
 Creative Portion:
-- chat history?
-- mini gamepigeon (tic tac toe, 20 questions)
 - unique username enforcement
-- reactions
+- unban users
+- delete room
+
+- invite other users to a room
 - reply to message?
-- bio (profile)
-- profile pic?
+
+
+
 
 
 

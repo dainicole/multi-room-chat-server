@@ -120,7 +120,17 @@ socketio.on("users_in_room_list", function(data) {
         
         userList.appendChild(li);
     });
+    
+    // Toggle sharing button
+    const toggleSharingBtn = document.getElementById("toggle_sharing_btn");
+    if (currentUsername === roomCreator) {
+        toggleSharingBtn.style.display = "inline-block";
+    } else {
+        toggleSharingBtn.style.display = "none";
+    }
 });
+
+
 
 // Confirmation that room was created
 socketio.on("room_created", function(data) {
@@ -272,9 +282,8 @@ document.getElementById("private_room_checkbox").addEventListener("change", func
 
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *
+ *                                     *
  *           Other Functions           *
- *                                     *
- *                                     *
  *                                     *
  *                                     *
 \* * * * * * * * * * * * * * * * * * * */
@@ -283,19 +292,33 @@ document.getElementById("private_room_checkbox").addEventListener("change", func
 document.getElementById("greet_user_section").style.display = "none";
 document.getElementById("room_section").style.display = "none";
 
-// Changes "enter display name" section into a greeting message
-function setDisplayName(event) {
+// Logs in user, changes "enter display name" section into a greeting message
+async function setDisplayName(event) {
     // stop page from refreshing
     event.preventDefault();
     
-    // set greeting
+    // get username they typed in
     const username = document.getElementById("username").value.trim();
     
     if (username === "") {
         alert("Please enter a username");
         return;
     }
-    
+
+    // enforce unique username (need to wait for server response)
+    const usernameTaken = await new Promise((resolve) => {
+        socketio.emit("check_username_unique", { username: username });
+
+        socketio.on("unique_username_response", (data) => {
+            resolve(data.usernameTaken);
+        });
+    });
+
+    if (usernameTaken) {
+        alert("This username is already taken");
+        return;
+    }
+
     currentUsername = username;
     document.getElementById("greet_user_message").textContent = `Hi, ${username}`;
     

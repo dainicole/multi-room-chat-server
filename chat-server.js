@@ -1,15 +1,11 @@
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *
  *                                     *
- *                                     *
- *                                     *
  *           static server             *
  *    (to get other js, css files)     *
  *                                     *
  *                                     *
- *                                     *
 \* * * * * * * * * * * * * * * * * * * */
-
 
 // Require the functionality we need to use:
 const http = require('http'),
@@ -66,16 +62,11 @@ const server = http.createServer(function(req, resp) {
 });
 
 
-
-
 /* * * * * * * * * * * * * * * * * * * *\
- *                                     *
- *                                     *
  *                                     *
  *                                     *
  *           dynamic stuff             *
  *             (chatting)              *
- *                                     *
  *                                     *
  *                                     *
 \* * * * * * * * * * * * * * * * * * * */
@@ -91,23 +82,28 @@ const io = socketio(server, {
 
 // Room object
 const rooms = {};
+const globalUsers = new Set();
 
 // Store socket to username mapping
 const usernameToSocket = new Map();
 const socketToUsername = new Map();
 const socketToRoom = new Map();
 
-
-
 io.sockets.on("connection", function (socket) {
     
     // Send initial room list
     sendRoomList();
+
+    // Check unique username
+    socket.on("check_username_unique", function(data) {
+        socket.emit("unique_username_response", {usernameTaken : globalUsers.has(data.username)})
+    });
     
     // Handle username setting
     socket.on("set_username", function(data) {
         socketToUsername.set(socket.id, data.username);
         usernameToSocket.set(data.username, socket.id);
+        globalUsers.add(data.username);
     });
     
     // Handle create room
@@ -356,7 +352,156 @@ io.sockets.on("connection", function (socket) {
         // send copy back to sender so they see it in their chatlog
         socket.emit("private_message_to_client", msgInfo); 
     });
+
+    //Handle sharing room permissions
+    socket.on("share_room_permissions", function(data) {
+        const {roomName} = data;
+        const username = socketToUsername.get(socket.id);
+        
+        const room = rooms[roomName];
+        // Check if room exists
+        if (!rooms) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "Room does not exist"
+            });
+            return;
+        }
+        
+        // Only room creator can allow sharing
+        if (room.creator !== username) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "Only creator can change room sharing permissions"
+            });
+            return;
+        }
+        
+        // Change permissions
+        room.allowSharing = !room.allowSharing;
+        
+        socket.emit("success_message", { 
+            message: `Room sharing ${room.allowSharing ? 'enabled' : 'disabled'}` 
+        });
+        
+        // Update all users in the room about the new setting
+        sendUserList(roomName);
+    });
+
+    // Handle send invite
+    socket.on("send_invite", function(data) {
+        const {targetUsername, roomName} = data;
+        const senderUsername = socketToUsername.get(socket.id);
+        
+        const room = rooms[roomName];
+        // Check if room exists
+        if (!room) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "Room does not exist"
+            });
+            return;
+        }
+        
+        // Check if user is banned
+        if (room.bannedUsers.has(targetUsername)) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "You cannot invite a banned user to this room"
+            });
+            return;
+        }
+        
+        // Only creator can share room unless creator gives permission
+        //need boolean check
+        const isCreator = room.creator === senderUsername;
+        const canShare = room.allowSharing && room.users.has(senderUsername);
+        if (!isCreator && !canShare) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "You do not have permission to share the room"
+            });
+            return;
+        }
+        
+        const targetSocketId = usernameToSocket.get(targetUsername);
+        if (!targetSocketId) {
+            socket.emit("error_message", { message: "Target user not found" });
+            return;
+        }
+        
+        // Send invite to target user
+        io.to(targetSocketId).emit("receive_invite", {
+            roomName: roomName,
+            inviterUsername: senderUsername,
+            isPrivate: room.isPrivate
+        });
+        
+        socket.emit("success_message", { message: `Invite sent to ${targetUsername}` });
+    });
+
+    // Handle getting users list
+    socket.on("get_all_users", function() {
+        const userArray = Array.from(globalUsers);
+        socket.emit("all_users", { users: userArray });
+    });
     
+    //Handle accepting invites
+    socket.on("accept_invite", function(data) {
+        const { roomName } = data;
+        const username = socketToUsername.get(socket.id);
+        
+        const room = rooms[roomName];
+        // Check if room exists
+        if (!room) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "Room does not exist"
+            });
+            return;
+        }
+        
+        // Check if user is banned
+        if (room.bannedUsers.has(username)) {
+            socket.emit("join_room_response", {
+                success: false,
+                message: "You are banned from this room"
+            });
+            return;
+        }
+        
+        // Leave current room
+        const currentRoom = socketToRoom.get(socket.id);
+        if (currentRoom) {
+            socket.leave(currentRoom);
+            rooms[currentRoom].users.delete(username);
+            io.to(currentRoom).emit("message_to_client", {
+                username: "System",
+                message: `${username} left the room`
+            });
+            sendUserList(currentRoom);
+        }
+
+        // Join new room (no password check needed - it's an invite!)
+        socket.join(roomName);
+        socketToRoom.set(socket.id, roomName);
+        rooms[roomName].users.add(username);
+        
+        socket.emit("join_room_response", {
+            success: true,
+            roomName: roomName
+        });
+
+        // Notify room
+        io.to(roomName).emit("message_to_client", {
+            username: "System",
+            message: `${username} joined the room (via invite)`
+        });
+        
+        sendUserList(roomName);
+        sendRoomList();
+    });
+
     // Handle disconnect
     socket.on("disconnect", function() {
         const username = socketToUsername.get(socket.id);
@@ -372,12 +517,20 @@ io.sockets.on("connection", function (socket) {
             sendUserList(currentRoom)
         }
         
-        socketToUsername.delete(socket.id);
+        globalUsers.delete(username);
         usernameToSocket.delete(username);
+        socketToUsername.delete(socket.id);
         socketToRoom.delete(socket.id);
         console.log("User disconnected");
     });
 });
+
+
+/* * * * * * * * * * * * * * * * * * * *\
+ *                                     *
+ *          Helper Functions           *
+ *                                     *
+\* * * * * * * * * * * * * * * * * * * */
 
 // Helper function: send room list to all clients
 function sendRoomList() {
