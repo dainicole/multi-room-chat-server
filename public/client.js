@@ -24,6 +24,17 @@ socketio.on("message_to_client", function(data) {
     document.getElementById("chatlog").appendChild(document.createTextNode(messageText));
 });
 
+// Receive private messages
+socketio.on("private_message_to_client", function(data) {
+
+    const { sender, recipient, message } = data;
+
+    //Append an HR thematic break and the escaped HTML of the new message
+    document.getElementById("private_chatlog").appendChild(document.createElement("hr"));
+    const messageText = `${sender} to ${recipient} (Private): ${message}`;
+    document.getElementById("private_chatlog").appendChild(document.createTextNode(messageText));
+});
+
 // Receive updated room list from server
 socketio.on("room_list", function(data) {
     const roomsList = document.getElementById("available_rooms_list");
@@ -50,34 +61,27 @@ socketio.on("room_list", function(data) {
 socketio.on("users_in_room_list", function(data) {
     const users = (data && Array.isArray(data.users)) ? data.users : [];
     const roomCreator = data.creator;
+
+    // list of users in room
     const userList = document.getElementById("current_room_users");
-    
-    // clear existing list
     userList.innerHTML = "";
+
+    // pm dropdown
+    const dropdown = document.getElementById("pm_user_dropdown");
+    dropdown.innerHTML = "";
     
     users.forEach(user => {
+        // populate pm dropdown
+        if (currentUsername != user) {
+            const option = document.createElement('option');
+            option.value = user;
+            option.textContent = user;
+            dropdown.appendChild(option);
+        };
+
+        // to display user list under room name
         const li = document.createElement("li");
         li.textContent = String(user);
-
-        // anyone can private message another user in room
-        if (currentUsername != user) {
-            // private message button
-            const pmButton = document.createElement("button");
-            pmButton.textContent = "Private Message";
-            pmButton.className = "pm-btn";
-            pmButton.dataset.targetUser = user;
-            
-            pmButton.addEventListener("click", () => {
-                socketio.emit("private_msg_user", { 
-                    targetUsername: user, 
-                    roomName: currentRoom
-                });
-            });
-
-            // append button next to username with spaces
-            li.appendChild(document.createTextNode(" "));
-            li.appendChild(pmButton);
-        };
 
         // only let room creator kick/ban users
         if (currentUsername == roomCreator && currentUsername != user) {
@@ -167,6 +171,28 @@ function sendMessage(event) {
     }
 }
 document.getElementById("send_msg_btn").addEventListener("click", sendMessage, false);
+
+
+// Send private message function
+function sendPrivateMessage(event) {
+    event.preventDefault();
+
+    if (!currentRoom) {
+        alert("You must join a room before sending messages!");
+        return;
+    }
+
+    const msg = document.getElementById("private_msg_input").value;
+    const recipient = document.getElementById("pm_user_dropdown").value;
+    if (msg.trim() !== "") {
+        socketio.emit("send_private_msg", { 
+            recipientUsername: recipient, 
+            message: msg
+        });
+        document.getElementById("private_msg_input").value = ""; // Clear message input
+    }
+}
+document.getElementById("send_pm_btn").addEventListener("click", sendPrivateMessage, false);
 
 
 

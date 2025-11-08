@@ -310,7 +310,7 @@ io.sockets.on("connection", function (socket) {
         }
     });
 
-    // Handle messages
+    // Handle messages to room
     socket.on("message_to_server", function (data) {
         const username = socketToUsername.get(socket.id) || "Anonymous";
         const currentRoom = socketToRoom.get(socket.id);
@@ -328,6 +328,33 @@ io.sockets.on("connection", function (socket) {
             username: username,
             message: data.message
         });
+    });
+
+    // Handle private messages
+    socket.on("send_private_msg", function(data) {
+        const senderUsername = socketToUsername.get(socket.id);
+        const { recipientUsername, message } = data;
+        
+        const recipientSocketId = usernameToSocket.get(recipientUsername);
+
+        if (!recipientSocketId) {
+            // send error back to sender if recipient offline
+            socket.emit("error_message", { 
+                message: `User ${recipientUsername} is not online.` 
+            });
+            return;
+        }
+
+        const msgInfo = {
+            sender: senderUsername,
+            recipient: recipientUsername,
+            message: message
+        };
+
+        // send to recipient
+        io.to(recipientSocketId).emit("private_message_to_client", msgInfo);
+        // send copy back to sender so they see it in their chatlog
+        socket.emit("private_message_to_client", msgInfo); 
     });
     
     // Handle disconnect

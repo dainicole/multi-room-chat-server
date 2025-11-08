@@ -63,7 +63,17 @@
             </div>
         </section>
         <section id="private_messages">
-            <h1>Private Message Log</h1>
+            <h1>Private Messages</h1>
+            <h2>Send a Private Message</h2>
+            <form>
+                <label for="pm_user_dropdown">Select recipient:</label>
+                <select id="pm_user_dropdown">
+                    <!-- Javascript renders users -->
+                </select>
+                <input type="text" id="private_msg_input" placeholder="Enter a message" required>
+                <button type="submit" id="send_pm_btn">send</button>
+            </form>
+            <h2>Private Chatlog</h2>
             <div id="private_chatlog">
                 <!-- javascript populates this -->
             </div>
