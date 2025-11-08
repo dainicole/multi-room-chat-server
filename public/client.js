@@ -91,23 +91,16 @@ function receiveAvailableRoomList(data) {
 }
 
 function receiveUsersInRoomList(data) {
-    // TODO rename users to "usersInRoom"
-    const users = (data && Array.isArray(data.users)) ? data.users : [];
-    currentRoomUsers = users;
-
-    // TODO split this up into other functions
+    // receive information from server
+    currentRoomUsers = (data && Array.isArray(data.users)) ? data.users : [];
     const roomCreator = data.creator;
     const allowSharing = data.allowSharing || false;
 
+    // display list of users in current room
+    updateRoomUserListHtml(roomCreator);
+
     // update dropdown for private messaging users in room
-
-    
-    updateDropdown("pm_user_dropdown", users, currentUsername);
-
-
-    // list of users in room
-    const userList = document.getElementById("current_room_users");
-    userList.innerHTML = "";
+    updateDropdown("pm_user_dropdown", currentRoomUsers, currentUsername);
 
     // Check permissions for inviting
     const isCreator = currentUsername === roomCreator;
@@ -121,50 +114,6 @@ function receiveUsersInRoomList(data) {
     } else {
         inviteContainer.style.display = "none";
     }
-    
-    users.forEach(user => {
-
-        // to display user list under room name
-        const li = document.createElement("li");
-        li.textContent = String(user);
-
-        // only let room creator kick/ban users
-        if (currentUsername == roomCreator && currentUsername != user) {
-            // kick button
-            const kickButton = document.createElement("button");
-            kickButton.textContent = "Kick";
-            kickButton.className = "kick-btn";
-            kickButton.dataset.targetUser = user;
-            
-            kickButton.addEventListener("click", () => {
-                socketio.emit("kick_user", { 
-                    targetUsername: user, 
-                    roomName: currentRoom
-                });
-            });
-
-            // ban button
-            const banButton = document.createElement("button");
-            banButton.textContent = "Ban";
-            banButton.className = "ban-btn";
-            banButton.dataset.targetUser = user;
-            
-            banButton.addEventListener("click", () => {
-                socketio.emit("ban_user", { 
-                    targetUsername: user, 
-                    roomName: currentRoom
-                });
-            });
-
-            // append buttons next to username with spaces
-            li.appendChild(document.createTextNode(" "));
-            li.appendChild(kickButton);
-            li.appendChild(document.createTextNode(" "));
-            li.appendChild(banButton);
-        }
-        
-        userList.appendChild(li);
-    });
     
     // Toggle sharing button - show for creator only
     const toggleSharingBtn = document.getElementById("toggle_sharing_btn");
@@ -288,6 +237,56 @@ function setShareRoomHtml() {
         
         // Populate dropdown with users NOT in current room
         updateDropdown("invite_user_dropdown", usersOutsideRoom, currentUsername)
+    }
+}
+
+function updateRoomUserListHtml(roomCreator) {
+    // only update html if you're inside a room
+    if(currentRoom) {
+        const userList = document.getElementById("current_room_users");
+        userList.innerHTML = "";
+
+        currentRoomUsers.forEach(user => {
+            const li = document.createElement("li");
+            li.textContent = String(user);
+
+            // only let room creator kick/ban users
+            if (currentUsername == roomCreator && currentUsername != user) {
+                // kick button
+                const kickButton = document.createElement("button");
+                kickButton.textContent = "Kick";
+                kickButton.className = "kick-btn";
+                kickButton.dataset.targetUser = user;
+                
+                kickButton.addEventListener("click", () => {
+                    socketio.emit("kick_user", { 
+                        targetUsername: user, 
+                        roomName: currentRoom
+                    });
+                });
+
+                // ban button
+                const banButton = document.createElement("button");
+                banButton.textContent = "Ban";
+                banButton.className = "ban-btn";
+                banButton.dataset.targetUser = user;
+                
+                banButton.addEventListener("click", () => {
+                    socketio.emit("ban_user", { 
+                        targetUsername: user, 
+                        roomName: currentRoom
+                    });
+                });
+
+                // append buttons next to username with spaces
+                li.appendChild(document.createTextNode(" "));
+                li.appendChild(kickButton);
+                li.appendChild(document.createTextNode(" "));
+                li.appendChild(banButton);
+            }
+            
+            userList.appendChild(li);
+        });
     }
 }
 
