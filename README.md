@@ -3,20 +3,18 @@
 Nicole Dai 522011 dainicole <br>
 Ayla Burba 517938 a-burba <br>
 
-Link: http://ec2-3-21-169-253.us-east-2.compute.amazonaws.com:3456/
-
+Link (on local host): http://localhost:3456/ <br>
+Link (on EC2 instance): http://ec2-3-21-169-253.us-east-2.compute.amazonaws.com:3456/
 NOTE ABOUT LINK: only go to 3456 in browser, don't try to add /chat-server.js or anything to the end (it won't work)
 
 Creative Portion:
+The first main feature we added was being able to invite users to a room. Once a room as been created, the owner/creator of the room is able to invite any user (not currently in the room). They also have the ability to enable sharing permissions to any other users, so now everyone in the room can invite a new user. Banned users cannot be invited into the room. However, new users can be invited into the room regardless of whether or not the room is private (bypasses password). 
+Additionally, we enforce unique usernames and unique room names.
+
+
 - unique username enforcement
 - unban users
 - delete room
-
-- invite other users to a room
-- reply to message?
-
-
-
 
 
 
