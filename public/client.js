@@ -95,10 +95,17 @@ function receiveUsersInRoomList(data) {
     currentRoomUsers = (data && Array.isArray(data.users)) ? data.users : [];
     const roomCreator = data.creator;
     const allowSharing = data.allowSharing || false;
+    const bannedUsers = data.bannedUsers || [];
 
     // display list of users in current room
     updateRoomUserListHtml(roomCreator);
-
+    const bannedList = document.getElementById("banned_users");
+    bannedList.innerHTML = "";
+    bannedUsers.forEach(user => {
+        const li = document.createElement("li");
+        li.textContent = String(user);
+        bannedList.appendChild(li);
+    });
     // update dropdown for private messaging users in room
     updateDropdown("pm_user_dropdown", currentRoomUsers, currentUsername);
 
@@ -109,39 +116,33 @@ function receiveUsersInRoomList(data) {
     // Show/hide invite container based on permissions
     const inviteContainer = document.getElementById("invite_container");
     if (canInvite && currentRoom) {
-        inviteContainer.style.display = "block";
+        inviteContainer.classList.remove("hidden");
         socketio.emit("get_all_users");
     } else {
-        inviteContainer.style.display = "none";
+        inviteContainer.classList.add("hidden");
     }
     
     // Toggle sharing button - show for creator only
     const toggleSharingBtn = document.getElementById("toggle_sharing_btn");
     if (isCreator) {
-        toggleSharingBtn.style.display = "inline-block";
+        toggleSharingBtn.classList.remove("hidden");
         toggleSharingBtn.textContent = allowSharing ? "Disable Sharing" : "Enable Sharing";
     } else {
-        toggleSharingBtn.style.display = "none";
+        toggleSharingBtn.classList.add("hidden");
+    }
+    
+    // Show current room info when in a room
+    const currentRoomInfo = document.getElementById("current_room_info");
+    if (currentRoom) {
+        currentRoomInfo.classList.remove("hidden");
+    } else {
+        currentRoomInfo.classList.add("hidden");
     }
 }
 
 function receiveAllUsersList(data) {
     allUsers = data.users || [];
     setShareRoomHtml();
-}
-
-function receiveRoomInvite(data) {
-    console.log("Invite received:", data); 
-    const { roomName, inviterUsername, isPrivate } = data;
-    const privateText = isPrivate ? " (Private)" : "";
-
-    const accept = confirm(`${inviterUsername} invited you to join room "${roomName}"${privateText}. Accept?`);
-    console.log("User response to invite:", accept);
-
-    if (accept) {
-        console.log("Accepting invite, emitting accept_invite event");
-        socketio.emit("accept_invite", { roomName: roomName });
-    }
 }
 
 function roomCreatedConfirmation (data) {
@@ -159,14 +160,17 @@ function joinRoomResponse (data) {
         document.getElementById("current_room_name").textContent = data.roomName;
         // Clear chat log when switching rooms
         document.getElementById("chatlog").innerHTML = "";
+        document.getElementById("current_room_info").classList.remove("hidden");
     } else {
         alert(`Error: ${data.message}`);
         currentRoom = "";
         document.getElementById("current_room_name").textContent = "Not in a room";
         document.getElementById("current_room_users").innerHTML = "";
         document.getElementById("chatlog").innerHTML = "";
+        document.getElementById("current_room_info").classList.add("hidden");
     }
 }
+
 let pendingInviteRoomName = null;
 
 function receiveRoomInvite(data) {
@@ -451,8 +455,9 @@ document.getElementById("invite_form").addEventListener("submit", sendInvite, fa
 \* * * * * * * * * * * * * * * * * * * */
 
 // initialization: hide the welcome message until they give a username
-document.getElementById("greet_user_section").style.display = "none";
-document.getElementById("room_section").style.display = "none";
+document.getElementById("greet_user_section").classList.add("hidden");
+document.getElementById("room_section").classList.add("hidden");
+document.getElementById("current_room_info").classList.add("hidden");
 
 // Logs in user, changes "enter display name" section into a greeting message
 async function setDisplayName(event) {
@@ -485,9 +490,9 @@ async function setDisplayName(event) {
     document.getElementById("greet_user_message").textContent = `Hi, ${username}`;
     
     // hide the "enter a display name" section, show the greeting section instead
-    document.getElementById("login_section").style.display = "none";
-    document.getElementById("greet_user_section").style.display = "block";
-    document.getElementById("room_section").style.display = "block";
+    document.getElementById("login_section").classList.add("hidden");
+    document.getElementById("greet_user_section").classList.remove("hidden");
+    document.getElementById("room_section").classList.remove("hidden");
     
     // Notify server of username
     socketio.emit("set_username", { username: username });

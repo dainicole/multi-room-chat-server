@@ -53,8 +53,7 @@
 
             <div id="current_room_info_wrapper">
                 <h2>Current Room: <span id="current_room_name">Not in a room</span></h2>
-                <!-- TODO the following div is only shown when inside a room -->
-                <div id="current_room_info">
+                <div id="current_room_info" class="hidden">
                     <!-- <div id="room_controls">
                         <button type="button" id="toggle_sharing_btn">Toggle Room Sharing</button>
                     </div> -->
@@ -69,7 +68,7 @@
                 </div>
             </div>
 
-            <div id="invite_container">
+            <div id="invite_container" class="hidden">
                 <h2>Invite User to Room</h2>
                 <button type="button" id="toggle_sharing_btn">Toggle Room Sharing</button>
                 <form id="invite_form">

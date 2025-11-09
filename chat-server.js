@@ -602,5 +602,6 @@ function sendUserList(roomName) {
     }
     // need to convert from set because can't send a set directly
     const userArray = Array.from(room.users);
-    io.to(roomName).emit("users_in_room_list", { users: userArray, creator: String(room.creator),allowSharing: room.allowSharing || false });
+    const bannedArray = Array.from(room.bannedUsers);
+    io.to(roomName).emit("users_in_room_list", { users: userArray, creator: String(room.creator),allowSharing: room.allowSharing || false, bannedUsers: bannedArray });
 }
