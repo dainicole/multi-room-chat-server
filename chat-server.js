@@ -592,7 +592,9 @@ function HandleAcceptRoomInvite(socket) {
         const currentRoom = socketToRoom.get(socket.id);
         if (currentRoom) {
             socket.leave(currentRoom);
-            rooms[currentRoom].users.delete(username);
+            if (rooms[currentRoom]) {
+                rooms[currentRoom].users.delete(username);
+            }
             io.to(currentRoom).emit("message_to_client", {
                 username: "System",
                 message: `${username} left the room`

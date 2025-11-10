@@ -195,15 +195,6 @@ function joinRoomResponse (data) {
         if (data.failureReason && (data.failureReason == "kick" || data.failureReason == "ban"
             || (data.roomName && data.failureReason == "room_delete" && data.roomName == currentRoom))
            ) {
-            currentRoom = null;
-            document.getElementById("current_room_name").textContent = "Not in a room";
-
-            document.getElementById("current_room_users").innerHTML = "";
-            document.getElementById("banned_users").innerHTML = "";
-            document.getElementById("chatlog").innerHTML = "";
-            document.getElementById("pm_user_dropdown").innerHTML = "";
-            document.getElementById("invite_user_dropdown").innerHTML = "";
-
             hideRoomFunctionality();
         }
         // otherwise assume they want to stay in current room
@@ -519,6 +510,18 @@ function sendInvite(event) {
 document.getElementById("invite_form").addEventListener("submit", sendInvite, false);
 
 function hideRoomFunctionality() {
+    // clear old room information
+    currentRoom = null;
+    document.getElementById("current_room_name").textContent = "Not in a room";
+    document.getElementById("invite_user_dropdown").innerHTML = "";
+ 
+    document.getElementById("current_room_users").innerHTML = "";
+    document.getElementById("banned_users").innerHTML = "";
+    document.getElementById("chatlog").innerHTML = "";
+    document.getElementById("pm_user_dropdown").innerHTML = "";
+    document.getElementById("invite_user_dropdown").innerHTML = "";
+
+    // hide from browser
     document.getElementById("current_room_info").classList.add("hidden");
     document.getElementById("send_message_section").classList.add("hidden");
     document.getElementById("public_messages").classList.add("hidden");
