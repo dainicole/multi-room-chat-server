@@ -9,13 +9,8 @@ NOTE ABOUT LINK: only go to 3456 in browser, don't try to add /chat-server.js or
 
 Creative Portion:
 The first main feature we added was being able to invite users to a room. Once a room as been created, the owner/creator of the room is able to invite any user (not currently in the room). They also have the ability to enable sharing permissions to any other users, so now everyone in the room can invite a new user. Banned users cannot be invited into the room. However, new users can be invited into the room regardless of whether or not the room is private (bypasses password). 
-Additionally, we enforce unique usernames and unique room names.
 
-
-- unique username enforcement
-- unban users
-- delete room
-- require login if disconnected
+Additionally, we added multiple other features to make this more like a proper chat site. Firstly, we enforce unique usernames and unique room names so that everything can be uniquely identified and one user can't impersonate another. Another noticeable change is that we handle reconnecting to the server gracefully. Only doing the assignment according to the specified rubric means that if you restart your server, every client will still think that they're connected because the page will still show their username, the old rooms, and any other information that was visible before restarting the server. This also applies if the client has issues on their own end and disconnects from the server themself. With the re-initialization, the user knows what happened and won't be confused by an unresponsive page like if we hadn't implemented this feature. Finally, we also made it possible to "undo" actions, so aside from just creating rooms and banning users, room creators can also delete rooms and unban users.
 
 
 
