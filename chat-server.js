@@ -106,6 +106,7 @@ io.sockets.on("connection", function (socket) {
 
     HandleCreateRoom(socket);
     HandleJoinRoom(socket);
+    HandleDeleteRoom(socket);
 
     HandleKickUser(socket);
     HandleBanUser(socket);
@@ -222,7 +223,9 @@ function HandleJoinRoom(socket) {
         const currentRoom = socketToRoom.get(socket.id);
         if (currentRoom) {
             socket.leave(currentRoom);
-            rooms[currentRoom].users.delete(username);
+            if (rooms[currentRoom]) {
+                rooms[currentRoom].users.delete(username);
+            }
             io.to(currentRoom).emit("message_to_client", {
                 username: "System",
                 message: `${username} left the room`
@@ -257,6 +260,30 @@ function HandleJoinRoom(socket) {
         sendRoomList();
 
         
+    });
+}
+
+function HandleDeleteRoom(socket) {
+    socket.on("delete_room", function(data) {
+        const { roomName, creator } = data;
+        
+        // only let room creator delete the room
+        const room = rooms[roomName];
+        if (!room || room.creator !== creator) {
+            socket.emit("error_message", { message: "Permission denied" });
+            return;
+        }
+                
+        // Notify everyone and remove them from room
+        io.emit("join_room_response", {
+            success: false,
+            message: `The room ${roomName} was deleted`,
+            failureReason: "room_delete",
+            roomName: roomName
+        });
+        delete rooms[roomName];
+        console.log(`The room ${roomName} was deleted`);
+        sendRoomList();
     });
 }
 
@@ -451,7 +478,7 @@ function HandleShareRoomPermissions(socket) {
         if (!rooms) {
             socket.emit("join_room_response", {
                 success: false,
-                message: "Room does not exist"
+                message: "Error: Room does not exist"
             });
             return;
         }
@@ -487,7 +514,7 @@ function HandleSendRoomInvite(socket) {
         if (!room) {
             socket.emit("join_room_response", {
                 success: false,
-                message: "Room does not exist"
+                message: "Error: Room does not exist"
             });
             return;
         }
@@ -547,7 +574,7 @@ function HandleAcceptRoomInvite(socket) {
         if (!room) {
             socket.emit("join_room_response", {
                 success: false,
-                message: "Room does not exist"
+                message: "Error: Room does not exist"
             });
             return;
         }
@@ -629,7 +656,8 @@ function sendRoomList() {
     const roomList = Object.keys(rooms).map(roomName => ({
         name: roomName,
         isPrivate: rooms[roomName].isPrivate,
-        userCount: rooms[roomName].users.size
+        userCount: rooms[roomName].users.size,
+        creator: rooms[roomName].creator
     }));
     
     io.sockets.emit("room_list", { rooms: roomList });

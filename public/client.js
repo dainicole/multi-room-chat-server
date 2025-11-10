@@ -92,7 +92,29 @@ function receiveAvailableRoomList(data) {
         li.addEventListener("click", function() {
             joinRoom(room.name, room.isPrivate);
         });
-        
+
+        // delete room button (only available to room creator)
+        if (currentUsername == room.creator) {
+            const deleteButton = document.createElement("button");
+            deleteButton.textContent = "Delete";
+            deleteButton.className = "delete-btn";
+            deleteButton.dataset.targetRoom = room.name;
+            
+            deleteButton.addEventListener("click", (event) => {
+                // don't let "delete" click count as trying to join room
+                event.stopPropagation(); 
+                // delete the room
+                socketio.emit("delete_room", {
+                    roomName: room.name,
+                    creator: room.creator
+                });
+            });
+
+            // append button next to room name with space
+            li.appendChild(document.createTextNode(" "));
+            li.appendChild(deleteButton);
+        }
+    
         roomsList.appendChild(li);
     });
 }
@@ -168,9 +190,11 @@ function joinRoomResponse (data) {
         document.getElementById("public_messages").classList.remove("hidden");
         document.getElementById("private_messages").classList.remove("hidden");
     } else {
-        alert(`Error: ${data.message}`);
+        alert(data.message);
         // Make html reflect if user was forced out of room
-        if (data.failureReason && (data.failureReason == "kick" || data.failureReason == "ban")) {
+        if (data.failureReason && (data.failureReason == "kick" || data.failureReason == "ban"
+            || (data.roomName && data.failureReason == "room_delete" && data.roomName == currentRoom))
+           ) {
             currentRoom = null;
             document.getElementById("current_room_name").textContent = "Not in a room";
 
