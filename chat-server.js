@@ -92,6 +92,9 @@ const socketToRoom = new Map();
 io.sockets.on("connection", function (socket) {
     console.log("A new user connected to the server");
 
+    // If a user disconnects, make them enter a username again when reconnecting
+    socket.emit("initialize_page");
+
     // Send initial room list and user list
     sendRoomList();
     sendGlobalUserList();
@@ -290,7 +293,8 @@ function HandleKickUser(socket) {
             });
             targetSocket.emit("join_room_response", {
                 success: false,
-                message: `You were kicked from ${roomName}`
+                message: `You were kicked from ${roomName}`,
+                failureReason: "kick"
             });
 
             sendUserList(roomName);
@@ -337,7 +341,8 @@ function HandleBanUser(socket) {
             });
             targetSocket.emit("join_room_response", {
                 success: false,
-                message: `You were banned from ${roomName}`
+                message: `You were banned from ${roomName}`,
+                failureReason: "ban"
             });
 
             sendUserList(roomName);

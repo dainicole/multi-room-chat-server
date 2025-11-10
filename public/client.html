@@ -23,11 +23,11 @@
                 <button type="submit" id="login_btn">Set Name</button>
             </form>
         </section>
-        <section id="greet_user_section">
+        <section id="greet_user_section" class="hidden">
             <h1 id="greet_user_message">Welcome</h1>
             <!-- javascript makes this say "Hi, [username]". Replaces the section above -->
         </section>
-        <section id="room_section">
+        <section id="room_section" class="hidden">
             <div id="create_room_container">
                     <h2>Create a Room</h2>
                     <form id="create_room_form">
@@ -80,20 +80,20 @@
                 </form>
             </div>
         </section>
-        <section id="send_message_section">
+        <section id="send_message_section" class="hidden">
             <h1>Send a Message</h1>
             <form>
                 <input type="text" id="message_input" placeholder="Enter a message" required>
                 <button type="submit" id="send_msg_btn">send</button>
             </form>
         </section>
-        <section id="public_messages">
+        <section id="public_messages" class="hidden">
             <h1>Room Chatlog</h1>
             <div id="chatlog">
                 <!-- javascript populates this -->
             </div>
         </section>
-        <section id="private_messages">
+        <section id="private_messages" class="hidden">
             <h1>Private Messages</h1>
             <h2>Send a Private Message</h2>
             <form>

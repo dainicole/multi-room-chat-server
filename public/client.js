@@ -19,6 +19,9 @@ let currentRoomUsers = null;
 let currentRoomBannedUsers = null;
 let allUsers = null;
 
+// page initialization, especially for reconnecting
+socketio.on("initialize_page", () => initializePage());
+
 // change regardless of current room
 socketio.on("room_list", (data) => receiveAvailableRoomList(data));
 socketio.on("all_users_list", (data) => receiveAllUsersList(data));
@@ -159,14 +162,27 @@ function joinRoomResponse (data) {
         document.getElementById("current_room_name").textContent = data.roomName;
         // Clear chat log when switching rooms
         document.getElementById("chatlog").innerHTML = "";
+        // Show functionality that's only available in a room
         document.getElementById("current_room_info").classList.remove("hidden");
+        document.getElementById("send_message_section").classList.remove("hidden");
+        document.getElementById("public_messages").classList.remove("hidden");
+        document.getElementById("private_messages").classList.remove("hidden");
     } else {
         alert(`Error: ${data.message}`);
-        currentRoom = "";
-        document.getElementById("current_room_name").textContent = "Not in a room";
-        document.getElementById("current_room_users").innerHTML = "";
-        document.getElementById("chatlog").innerHTML = "";
-        document.getElementById("current_room_info").classList.add("hidden");
+        // Make html reflect if user was forced out of room
+        if (data.failureReason && (data.failureReason == "kick" || data.failureReason == "ban")) {
+            currentRoom = null;
+            document.getElementById("current_room_name").textContent = "Not in a room";
+
+            document.getElementById("current_room_users").innerHTML = "";
+            document.getElementById("banned_users").innerHTML = "";
+            document.getElementById("chatlog").innerHTML = "";
+            document.getElementById("pm_user_dropdown").innerHTML = "";
+            document.getElementById("invite_user_dropdown").innerHTML = "";
+
+            hideRoomFunctionality();
+        }
+        // otherwise assume they want to stay in current room
     }
 }
 
@@ -478,18 +494,32 @@ function sendInvite(event) {
 }
 document.getElementById("invite_form").addEventListener("submit", sendInvite, false);
 
+function hideRoomFunctionality() {
+    document.getElementById("current_room_info").classList.add("hidden");
+    document.getElementById("send_message_section").classList.add("hidden");
+    document.getElementById("public_messages").classList.add("hidden");
+    document.getElementById("private_messages").classList.add("hidden");
+    document.getElementById("invite_container").classList.add("hidden");
+}
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *
  *                                     *
- *           Other Functions           *
+ *           Login Functions           *
  *                                     *
  *                                     *
 \* * * * * * * * * * * * * * * * * * * */
 
-// initialization: hide the welcome message until they give a username
-document.getElementById("greet_user_section").classList.add("hidden");
-document.getElementById("room_section").classList.add("hidden");
-document.getElementById("current_room_info").classList.add("hidden");
+// in case a user disconnects, show them the login page again
+function initializePage() {
+    // show "set display name" section
+    document.getElementById("login_section").classList.remove("hidden");
+    document.getElementById("greet_user_section").classList.add("hidden");
+
+    // hide site functionality until you've set a name
+    document.getElementById("room_section").classList.add("hidden");
+    document.getElementById("invite_notification").classList.add("hidden");
+    hideRoomFunctionality();
+}
 
 // Logs in user, changes "enter display name" section into a greeting message
 async function setDisplayName(event) {
@@ -524,7 +554,10 @@ async function setDisplayName(event) {
     // hide the "enter a display name" section, show the greeting section instead
     document.getElementById("login_section").classList.add("hidden");
     document.getElementById("greet_user_section").classList.remove("hidden");
+
+    // show the site functionality once you've set a name
     document.getElementById("room_section").classList.remove("hidden");
+    document.getElementById("current_room_info").classList.remove("hidden");
     
     // Notify server of username
     socketio.emit("set_username", { username: username });

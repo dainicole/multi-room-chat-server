@@ -15,6 +15,7 @@ Additionally, we enforce unique usernames and unique room names.
 - unique username enforcement
 - unban users
 - delete room
+- require login if disconnected
 
 
 
