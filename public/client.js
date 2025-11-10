@@ -16,6 +16,7 @@ const socketio = io.connect();
 let currentUsername = "";
 let currentRoom = null;
 let currentRoomUsers = null;
+let currentRoomBannedUsers = null;
 let allUsers = null;
 
 // change regardless of current room
@@ -37,6 +38,9 @@ socketio.on("success_message", (data) => {
     alert(data.message);
 });
 socketio.on("error_message", (data) => {
+    alert(data.message);
+});
+socketio.on("unban_message", (data) => {
     alert(data.message);
 });
 
@@ -95,17 +99,12 @@ function receiveUsersInRoomList(data) {
     currentRoomUsers = (data && Array.isArray(data.users)) ? data.users : [];
     const roomCreator = data.creator;
     const allowSharing = data.allowSharing || false;
-    const bannedUsers = data.bannedUsers || [];
+    currentRoomBannedUsers = data.bannedUsers || [];
 
-    // display list of users in current room
+    // display list of users and banned users in current room
     updateRoomUserListHtml(roomCreator);
-    const bannedList = document.getElementById("banned_users");
-    bannedList.innerHTML = "";
-    bannedUsers.forEach(user => {
-        const li = document.createElement("li");
-        li.textContent = String(user);
-        bannedList.appendChild(li);
-    });
+    updateBannedUserListHtml(roomCreator);
+
     // update dropdown for private messaging users in room
     updateDropdown("pm_user_dropdown", currentRoomUsers, currentUsername);
 
@@ -294,6 +293,39 @@ function updateRoomUserListHtml(roomCreator) {
     }
 }
 
+function updateBannedUserListHtml(roomCreator) {
+    // only update html if you're inside a room
+    if(currentRoom) {
+        const bannedList = document.getElementById("banned_users");
+        bannedList.innerHTML = "";
+
+        currentRoomBannedUsers.forEach(user => {
+            const li = document.createElement("li");
+            li.textContent = String(user);
+
+            // only let room creator unban users
+            if (currentUsername == roomCreator && currentUsername != user) {
+                // unban button
+                const unbanButton = document.createElement("button");
+                unbanButton.textContent = "Unban";
+                unbanButton.className = "unban-btn";
+                unbanButton.dataset.targetUser = user;
+                
+                unbanButton.addEventListener("click", () => {
+                    socketio.emit("unban_user", { 
+                        targetUsername: user, 
+                        roomName: currentRoom
+                    });
+                });
+
+                // append button next to username with spaces
+                li.appendChild(document.createTextNode(" "));
+                li.appendChild(unbanButton);
+            }
+            bannedList.appendChild(li);
+        });
+    }
+}
 /* * * * * * * * * * * * * * * * * * * *\
  *                                     *
  *          Message Functions          *

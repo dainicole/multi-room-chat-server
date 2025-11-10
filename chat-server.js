@@ -90,7 +90,8 @@ const socketToUsername = new Map();
 const socketToRoom = new Map();
 
 io.sockets.on("connection", function (socket) {
-    
+    console.log("A new user connected to the server");
+
     // Send initial room list and user list
     sendRoomList();
     sendGlobalUserList();
@@ -105,6 +106,7 @@ io.sockets.on("connection", function (socket) {
 
     HandleKickUser(socket);
     HandleBanUser(socket);
+    HandleUnbanUser(socket);
 
     HandleMessageToRoom(socket);
     HandlePrivateMessage(socket);
@@ -223,7 +225,7 @@ function HandleJoinRoom(socket) {
                 message: `${username} left the room`
             });
             // update active users in room
-            sendUserList(currentRoom)
+            sendUserList(currentRoom);
         }
         
         // Join new room
@@ -246,7 +248,7 @@ function HandleJoinRoom(socket) {
         });
 
         // update active users in room
-        sendUserList(roomName)
+        sendUserList(roomName);
         
         // Send updated room list to all clients
         sendRoomList();
@@ -342,6 +344,47 @@ function HandleBanUser(socket) {
         }
     });
 }
+
+function HandleUnbanUser(socket) {
+    socket.on("unban_user", function(data) {
+        const { targetUsername, roomName } = data;
+        const adminUsername = socketToUsername.get(socket.id);
+        
+        // only let room creator unban people
+        const room = rooms[roomName];
+        if (!room || room.creator !== adminUsername) {
+            socket.emit("error_message", { message: "Permission denied" });
+            return;
+        }
+        
+        room.bannedUsers.delete(targetUsername);
+
+        // get target's socket so you can let them know they're unbanned
+        const targetSocketId = usernameToSocket.get(targetUsername);
+        if (!targetSocketId) {
+            socket.emit("error_message", { message: "Target user not found" });
+            return;
+        }
+        const targetSocket = io.sockets.connected[targetSocketId];
+        
+        if (targetSocket) {
+            
+            // notifications
+            io.to(roomName).emit("message_to_client", {
+                username: "System",
+                message: `${targetUsername} was unbanned by ${adminUsername}`
+            });
+            targetSocket.emit("unban_message", {
+                message: `You were unbanned from ${roomName}`
+            });
+
+            // remove them from html-displayed banned users list
+            sendUserList(roomName);
+        }
+    });
+}
+
+
 
 function HandleMessageToRoom(socket) {
     socket.on("message_to_server", function (data) {
@@ -558,13 +601,13 @@ function HandleDisconnect(socket) {
                 message: `${username} left the room`
             });
             // update active users in room
-            sendUserList(currentRoom)
+            sendUserList(currentRoom);
         }
         globalUsers.delete(username);
         usernameToSocket.delete(username);
         socketToUsername.delete(socket.id);
         socketToRoom.delete(socket.id);
-        console.log("User disconnected");
+        console.log(`User ${username} disconnected`);
         sendGlobalUserList();
     });
 }
