@@ -1,7 +1,5 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/hu2d5PMB)
-# CSE3300
-Nicole Dai 522011 dainicole <br>
-Ayla Burba 517938 a-burba <br>
+# CSE3300 Multiroom Chat Server
+Nicole Dai & Ayla Burba <br>
 
 Link (on local host): http://localhost:3456/ <br>
 Link (on EC2 instance): http://ec2-3-21-169-253.us-east-2.compute.amazonaws.com:3456/
